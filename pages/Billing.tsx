@@ -106,7 +106,7 @@ export const Billing: React.FC<{
             initialPaymentMethod: paymentMethod,
             initialPaidAmount: currentPaid,
             notes,
-            dueDate: dueDate || undefined,
+            dueDate: dueDate ? new Date(dueDate).toISOString() : undefined,
             // include explicit test items so invoice can display per-test prices
             testItems: billedTests.map(t => ({ testName: t.testName, price: t.price })),
         };
