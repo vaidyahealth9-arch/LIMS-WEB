@@ -315,9 +315,14 @@ const CreateTests: React.FC = () => {
             return;
         }
 
+        const practitionerIdRaw = localStorage.getItem('practitionerId');
+        const parsedPractitionerId = practitionerIdRaw ? parseInt(practitionerIdRaw, 10) : NaN;
+
         const serviceRequestData = {
             patientId: encounter.patientId,
-            requesterId: parseInt(userId, 10),
+            ...(Number.isFinite(parsedPractitionerId) && parsedPractitionerId > 0
+                ? { requesterId: parsedPractitionerId }
+                : {}),
             encounterId: encounter.id,
             status: 'active',
             priority: 'routine',
