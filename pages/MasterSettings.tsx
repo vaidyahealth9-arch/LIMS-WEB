@@ -226,12 +226,12 @@ export const MasterSettings: React.FC = () => {
             icon: Receipt,
             badgeCount: referringDoctors.length,
         },
-        {
-            id: 'rate-cards',
-            label: 'Rate Cards & B2B',
-            description: 'Walk-in, B2B, Corporate & Referral pricing tiers',
-            icon: Tag,
-        },
+        // {
+        //     id: 'rate-cards',
+        //     label: 'Rate Cards & B2B',
+        //     description: 'Walk-in, B2B, Corporate & Referral pricing tiers',
+        //     icon: Tag,
+        // },
         {
             id: 'patient-export',
             label: 'Patient Data & Export',
@@ -403,9 +403,11 @@ export const MasterSettings: React.FC = () => {
                     />
                 )}
 
+                {/* Rate Cards & B2B tab deferred from this release
                 {activeTab === 'rate-cards' && (
                     <RateCardsSettingsTab organizationId={labOrgId} />
                 )}
+                */}
 
                 {activeTab === 'patient-export' && (
                     <PatientData />
