@@ -15,6 +15,7 @@ type LoginResponse = {
   roles?: string[];
   organizationId: number | string;
   organizationName: string;
+  practitionerId?: number | null;
 };
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -29,7 +30,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
     const login = async (username: string, password: string) => {
       const response = await apiLogin(username, password) as LoginResponse;
-      const { token, userId, organizationId, organizationName, roles } = response;
+      const { token, userId, organizationId, organizationName, roles, practitionerId } = response;
       const userDetails = {
           username: response.username,
         roles: Array.isArray(roles) ? roles : [],
@@ -42,6 +43,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       localStorage.setItem('user', JSON.stringify(userDetails));
       localStorage.setItem('organizationId', String(organizationId));
       localStorage.setItem('userId', String(userId));
+      if (practitionerId != null) {
+        localStorage.setItem('practitionerId', String(practitionerId));
+      } else {
+        localStorage.removeItem('practitionerId');
+      }
       setIsAuthenticated(true);
   };
 
@@ -53,6 +59,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       localStorage.removeItem('user');
       localStorage.removeItem('organizationId');
       localStorage.removeItem('userId');
+      localStorage.removeItem('practitionerId');
   };
 
   return (
