@@ -416,6 +416,7 @@ export interface Bill {
     notes?: string;
     dueDate?: string;
     encounterStatus?: string;
+    referenceDoctor?: string;
 }
 
 export interface BillableTest {
@@ -511,6 +512,53 @@ export interface ReferringDoctor {
     isActive: boolean;
     createdAt?: string;
     updatedAt?: string;
+    referralCount?: number;
+    amountBilled?: number;
+    commissionEarned?: number;
+    totalSettled?: number;
+    pendingCommission?: number;
+}
+
+export interface ReferralBillItem {
+    billId: number;
+    invoiceNumber: string;
+    invoiceDate: string;
+    patientName: string;
+    encounterCode?: string;
+    totalAmount: number;
+    discountAmount: number;
+    netAmount: number;
+    paidAmount: number;
+    dueAmount: number;
+    status: string;
+    commissionAmount: number;
+}
+
+export interface ReferralPayout {
+    id: number;
+    referringDoctorId: number;
+    amountPaid: number;
+    paymentMethod: string;
+    referenceNo?: string;
+    periodFrom?: string;
+    periodTo?: string;
+    notes?: string;
+    paidAt: string;
+}
+
+export interface ReferralLedgerResponse {
+    doctor: ReferringDoctor;
+    invoices: ReferralBillItem[];
+    payouts: ReferralPayout[];
+}
+
+export interface ReferralPayoutRequest {
+    amountPaid: number;
+    paymentMethod: string;
+    referenceNo?: string;
+    periodFrom?: string;
+    periodTo?: string;
+    notes?: string;
 }
 
 export interface TransitManifestItem {

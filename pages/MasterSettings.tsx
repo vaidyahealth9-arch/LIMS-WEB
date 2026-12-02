@@ -253,9 +253,6 @@ export const MasterSettings: React.FC = () => {
                             <h2 className="text-xl font-extrabold text-slate-900 tracking-tight">
                                 Masters
                             </h2>
-                            <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-cyan-100 text-cyan-800 border border-cyan-200">
-                                VaidyaMD Core Architecture
-                            </span>
                         </div>
                         <p className="text-xs text-slate-500 mt-1">
                             Central administrative console for organization profiles, collection centres, staff RBAC, test packages, and report branding.

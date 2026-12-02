@@ -162,6 +162,7 @@ export const CreateBillModal: React.FC<CreateBillModalProps> = ({
                 patientName: responseBill?.patientName || encounter.patientName,
                 patientMrn: responseBill?.patientMrn || encounter.mrnId,
                 localEncounterId: responseBill?.localEncounterId || encounter.localEncounterValue,
+                referenceDoctor: responseBill?.referenceDoctor || encounter.referenceDoctor,
                 testItems: responseBill?.testItems || billData.testItems,
                 totalAmount: responseBill?.totalAmount ?? totalAmount,
                 netAmount: responseBill?.netAmount ?? netPayable,
