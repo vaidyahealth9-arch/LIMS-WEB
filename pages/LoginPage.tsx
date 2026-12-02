@@ -62,7 +62,7 @@ export function LoginPage() {
     <div style={{ 
       position: 'relative',
       height: '100vh', 
-      fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+      fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
       background: 'linear-gradient(135deg, #0e7490 0%, #155e75 50%, #164e63 100%)',
       display: 'flex',
       justifyContent: 'center',

@@ -19,6 +19,7 @@ import { useNotifications } from '../services/NotificationContext';
 import { useAuth } from '../services/AuthContext';
 import TestFormModal from '../components/TestFormModal';
 import AnalyteFormModal from '../components/AnalyteFormModal';
+import DataTable, { DataTableColumn } from '../components/common/DataTable';
 
 
 type BannerKind = 'header' | 'footer';
@@ -735,7 +736,7 @@ const LabManagement: React.FC = () => {
     );
 
     return (
-        <div className="container mx-auto px-4 py-6 space-y-8">
+        <div className="w-full max-w-full space-y-6">
             <div className="bg-white p-8 rounded-xl shadow-lg">
                 <div className="mb-6">
                     <h2 className="text-2xl font-bold text-gray-800">Doctor Signature Management</h2>
@@ -816,41 +817,57 @@ const LabManagement: React.FC = () => {
                             )}
                         </div>
 
-                        <div className="mt-6 overflow-x-auto border border-gray-200 rounded-lg">
-                            <table className="min-w-full divide-y divide-gray-200">
-                                <thead className="bg-gray-50">
-                                    <tr>
-                                        <th className={thClass}>Doctor</th>
-                                        <th className={thClass}>Role(s)</th>
-                                        <th className={thClass}>Saved Signature</th>
-                                        <th className={thClass}>Updated</th>
-                                    </tr>
-                                </thead>
-                                <tbody className="bg-white divide-y divide-gray-200">
-                                    {doctorUsers.map((doctor) => {
-                                        const doctorName = `${doctor.practitionerFirstName || ''} ${doctor.practitionerLastName || ''}`.trim() || doctor.username;
-                                        return (
-                                            <tr key={`doctor-signature-${doctor.id}`}>
-                                                <td className={tdClass}>{doctorName}</td>
-                                                <td className={tdClass}>{doctor.roles.join(', ')}</td>
-                                                <td className={tdClass}>
-                                                    {doctor.practitionerSignatureImage ? (
-                                                        <img
-                                                            src={doctor.practitionerSignatureImage}
-                                                            alt={`${doctorName} signature`}
-                                                            className="h-12 max-w-[200px] object-contain border border-gray-200 rounded bg-white"
-                                                        />
-                                                    ) : (
-                                                        <span className="text-xs text-gray-500">Not uploaded</span>
-                                                    )}
-                                                </td>
-                                                <td className={tdClass}>{doctor.updatedAt ? new Date(doctor.updatedAt).toLocaleString() : '—'}</td>
-                                            </tr>
+                        <DataTable
+                            className="mt-6"
+                            columns={[
+                                {
+                                    key: 'doctor',
+                                    header: 'Doctor',
+                                    cellClassName: tdClass,
+                                    filterValue: (doctor) =>
+                                        `${doctor.practitionerFirstName || ''} ${doctor.practitionerLastName || ''}`.trim() || doctor.username,
+                                    render: (doctor) =>
+                                        `${doctor.practitionerFirstName || ''} ${doctor.practitionerLastName || ''}`.trim() || doctor.username,
+                                },
+                                {
+                                    key: 'roles',
+                                    header: 'Role(s)',
+                                    cellClassName: tdClass,
+                                    filterValue: (doctor) => doctor.roles,
+                                    sortValue: (doctor) => doctor.roles.join(', '),
+                                    render: (doctor) => doctor.roles.join(', '),
+                                },
+                                {
+                                    key: 'signature',
+                                    header: 'Saved Signature',
+                                    cellClassName: tdClass,
+                                    filterValue: (doctor) => (doctor.practitionerSignatureImage ? 'Uploaded' : 'Not uploaded'),
+                                    render: (doctor) => {
+                                        const doctorName =
+                                            `${doctor.practitionerFirstName || ''} ${doctor.practitionerLastName || ''}`.trim() || doctor.username;
+                                        return doctor.practitionerSignatureImage ? (
+                                            <img
+                                                src={doctor.practitionerSignatureImage}
+                                                alt={`${doctorName} signature`}
+                                                className="h-12 max-w-[200px] object-contain border border-gray-200 rounded bg-white"
+                                            />
+                                        ) : (
+                                            <span className="text-xs text-gray-500">Not uploaded</span>
                                         );
-                                    })}
-                                </tbody>
-                            </table>
-                        </div>
+                                    },
+                                },
+                                {
+                                    key: 'updated',
+                                    header: 'Updated',
+                                    cellClassName: tdClass,
+                                    filterValue: (doctor) => (doctor.updatedAt ? new Date(doctor.updatedAt).toLocaleString() : '—'),
+                                    sortValue: (doctor) => (doctor.updatedAt ? new Date(doctor.updatedAt).getTime() : 0),
+                                    render: (doctor) => (doctor.updatedAt ? new Date(doctor.updatedAt).toLocaleString() : '—'),
+                                },
+                            ] as DataTableColumn<User>[]}
+                            rows={doctorUsers}
+                            rowKey={(doctor) => `doctor-signature-${doctor.id}`}
+                        />
                     </>
                 )}
             </div>
@@ -1181,52 +1198,83 @@ const LabManagement: React.FC = () => {
                         Apply to Selected
                     </button>
                 </div>
-                <div className="overflow-x-auto">
-                    <table className="min-w-full divide-y divide-gray-200">
-                        <thead className="bg-gray-50">
-                            <tr>
-                                <th className={thClass}>
-                                    <input
-                                        type="checkbox"
-                                        checked={orgTests.length > 0 && selectedTestIds.size === orgTests.length}
-                                        onChange={handleToggleSelectAll}
-                                        aria-label="Select all tests"
-                                    />
-                                </th>
-                                <th className={thClass}>Name</th>
-                                <th className={thClass}>Local Code</th>
-                                <th className={thClass}>Price</th>
-                                <th className={thClass}>Specimen Type</th>
-                                <th className={thClass}>Status</th>
-                                <th className={thClass}>Analytes</th>
-                                <th className={thClass}>Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody className="bg-white divide-y divide-gray-200">
-                            {sortedOrgTests.map(test => (
-                                <tr key={test.testId}>
-                                    <td className={tdClass}>
-                                        <input
-                                            type="checkbox"
-                                            checked={selectedTestIds.has(test.testId)}
-                                            onChange={() => handleToggleTestSelection(test.testId)}
-                                            aria-label={`Select ${test.testName}`}
-                                        />
-                                    </td>
-                                    <td className={`font-medium text-gray-900 ${tdClass}`}>{test.testName}</td>
-                                    <td className={tdClass}>{test.testLocalCode}</td>
-                                    <td className={tdClass}>{test.price !== null ? `₹${test.price.toFixed(2)}` : '—'}</td>
-                                    <td className={tdClass}>{test.specimenTypeName || 'None'}</td>
-                                    <td className={tdClass}>{test.isEnabled ? 'Enabled' : 'Disabled'}</td>
-                                    <td className={tdClass}>{test.analyteIds?.length ?? 0}</td>
-                                    <td className={`${tdClass} space-x-2`}>
-                                        <button onClick={() => handleEditTest(test)} className="text-indigo-600 hover:text-indigo-900 font-semibold">Edit / Manage</button>
-                                    </td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
-                </div>
+                <DataTable
+                    columns={[
+                        {
+                            key: 'select',
+                            header: '',
+                            filterable: false,
+                            sortable: false,
+                            cellClassName: tdClass,
+                            render: (test) => (
+                                <input
+                                    type="checkbox"
+                                    checked={selectedTestIds.has(test.testId)}
+                                    onChange={() => handleToggleTestSelection(test.testId)}
+                                    aria-label={`Select ${test.testName}`}
+                                />
+                            ),
+                        },
+                        {
+                            key: 'name',
+                            header: 'Name',
+                            cellClassName: `font-medium text-gray-900 ${tdClass}`,
+                            filterValue: (test) => test.testName,
+                            render: (test) => test.testName,
+                        },
+                        {
+                            key: 'localCode',
+                            header: 'Local Code',
+                            cellClassName: tdClass,
+                            filterValue: (test) => test.testLocalCode,
+                            render: (test) => test.testLocalCode,
+                        },
+                        {
+                            key: 'price',
+                            header: 'Price',
+                            cellClassName: tdClass,
+                            filterValue: (test) => (test.price !== null ? `₹${test.price.toFixed(2)}` : '—'),
+                            sortValue: (test) => test.price ?? 0,
+                            render: (test) => (test.price !== null ? `₹${test.price.toFixed(2)}` : '—'),
+                        },
+                        {
+                            key: 'specimenType',
+                            header: 'Specimen Type',
+                            cellClassName: tdClass,
+                            filterValue: (test) => test.specimenTypeName || 'None',
+                            render: (test) => test.specimenTypeName || 'None',
+                        },
+                        {
+                            key: 'status',
+                            header: 'Status',
+                            cellClassName: tdClass,
+                            filterValue: (test) => (test.isEnabled ? 'Enabled' : 'Disabled'),
+                            render: (test) => (test.isEnabled ? 'Enabled' : 'Disabled'),
+                        },
+                        {
+                            key: 'analytes',
+                            header: 'Analytes',
+                            cellClassName: tdClass,
+                            filterValue: (test) => test.analyteIds?.length ?? 0,
+                            sortValue: (test) => test.analyteIds?.length ?? 0,
+                            render: (test) => test.analyteIds?.length ?? 0,
+                        },
+                        {
+                            key: 'actions',
+                            header: 'Actions',
+                            filterable: false,
+                            sortable: false,
+                            cellClassName: `${tdClass} space-x-2`,
+                            render: (test) => (
+                                <button onClick={() => handleEditTest(test)} className="text-indigo-600 hover:text-indigo-900 font-semibold">
+                                    Edit / Manage
+                                </button>
+                            ),
+                        },
+                    ] as DataTableColumn<OrganizationTest>[]}
+                    rows={sortedOrgTests}
+                    rowKey={(test) => String(test.testId)}
+                />
             </div>
 
             <div className="bg-white p-8 rounded-xl shadow-lg">
@@ -1234,32 +1282,52 @@ const LabManagement: React.FC = () => {
                     <h2 className="text-2xl font-bold text-gray-800">Available Organization Analytes</h2>
                     <button onClick={handleAddAnalyte} className={buttonClass}>Add New Analyte</button>
                 </div>
-                <div className="overflow-x-auto">
-                    <table className="min-w-full divide-y divide-gray-200">
-                       <thead className="bg-gray-50">
-                            <tr>
-                                <th className={thClass}>Name</th>
-                                <th className={thClass}>Code</th>
-                                <th className={thClass}>Bio. Reference</th>
-                                <th className={thClass}>Source</th>
-                                <th className={thClass}>Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody className="bg-white divide-y divide-gray-200">
-                            {analytes.map(analyte => (
-                                <tr key={analyte.id}>
-                                    <td className={`font-medium text-gray-900 ${tdClass}`}>{analyte.name}</td>
-                                    <td className={tdClass}>{analyte.code}</td>
-                                    <td className={tdClass}>{analyte.bioReference}</td>
-                                    <td className={tdClass}>{analyte.isOrgSpecific ? 'Organization' : 'Common'}</td>
-                                    <td className={tdClass}>
-                                        <button onClick={() => handleEditAnalyte(analyte)} className="text-indigo-600 hover:text-indigo-900 font-semibold">Edit</button>
-                                    </td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
-                </div>
+                <DataTable
+                    columns={[
+                        {
+                            key: 'name',
+                            header: 'Name',
+                            cellClassName: `font-medium text-gray-900 ${tdClass}`,
+                            filterValue: (analyte) => analyte.name,
+                            render: (analyte) => analyte.name,
+                        },
+                        {
+                            key: 'code',
+                            header: 'Code',
+                            cellClassName: tdClass,
+                            filterValue: (analyte) => analyte.code,
+                            render: (analyte) => analyte.code,
+                        },
+                        {
+                            key: 'bioReference',
+                            header: 'Bio. Reference',
+                            cellClassName: tdClass,
+                            filterValue: (analyte) => analyte.bioReference,
+                            render: (analyte) => analyte.bioReference,
+                        },
+                        {
+                            key: 'source',
+                            header: 'Source',
+                            cellClassName: tdClass,
+                            filterValue: (analyte) => (analyte.isOrgSpecific ? 'Organization' : 'Common'),
+                            render: (analyte) => (analyte.isOrgSpecific ? 'Organization' : 'Common'),
+                        },
+                        {
+                            key: 'actions',
+                            header: 'Actions',
+                            filterable: false,
+                            sortable: false,
+                            cellClassName: tdClass,
+                            render: (analyte) => (
+                                <button onClick={() => handleEditAnalyte(analyte)} className="text-indigo-600 hover:text-indigo-900 font-semibold">
+                                    Edit
+                                </button>
+                            ),
+                        },
+                    ] as DataTableColumn<Analyte>[]}
+                    rows={analytes}
+                    rowKey={(analyte) => String(analyte.id)}
+                />
             </div>
 
             <TestFormModal

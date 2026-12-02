@@ -1,11 +1,15 @@
 import React from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { useSubscription } from '../services/SubscriptionContext';
+import { useAuth } from '../services/AuthContext';
+import { isSuperAdminRole } from '../services/roleAccess';
 import BlockingOverlay from './BlockingOverlay';
 
 const SubscriptionGuard = () => {
     const { isSubscribed, loading } = useSubscription();
     const location = useLocation();
+    const { user } = useAuth();
+    const isSuperAdmin = isSuperAdminRole(Array.isArray(user?.roles) ? user.roles : []);
 
     if (loading) {
         return (
@@ -16,7 +20,7 @@ const SubscriptionGuard = () => {
     }
 
     // Always allow access to subscription page
-    if (location.pathname === '/subscription') {
+    if (location.pathname === '/subscription' || isSuperAdmin) {
         return <Outlet />;
     }
 

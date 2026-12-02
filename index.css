@@ -54,14 +54,21 @@
         visibility: visible !important;
     }
 
-    /* Print each barcode on a separate label/page, but use A4 for invoices */
     @page {
         margin: 0.5cm;
     }
+}
 
-    /* We can't have two different @page sizes in one file easily without named pages, 
-       but we can hint at A4 as default and override for labels if needed. 
-       Usually browsers handle the 'selected' content size. */
+/* Global Typography & Viewport Scaling */
+html, body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    letter-spacing: -0.011em;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+}
+
+.tabular-nums {
+    font-variant-numeric: tabular-nums;
 }
 
 /* Animation for notifications */

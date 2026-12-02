@@ -1,5 +1,5 @@
 
-import type { Test, OrganizationTest, Unit, SpecimenType, TestAnalyte, ReferenceRange, TestInterpretationRule, Organization, User, UserCreateRequest, UserUpdateRequest, Patient, Encounter, ServiceRequest, Specimen, Observation, Bill, PatientRegistrationResponse, BillableDetails, ServiceRequestAnalyte, GroupedAnalyte, InterpretationRule, Analyte, TestCatalogImportResponse, DashboardData, MasterTest, ReportApprovalStatus } from '../types';
+import type { Test, OrganizationTest, Unit, SpecimenType, TestAnalyte, ReferenceRange, TestInterpretationRule, Organization, User, UserCreateRequest, UserUpdateRequest, Patient, Encounter, ServiceRequest, Specimen, Observation, Bill, PatientRegistrationResponse, BillableDetails, ServiceRequestAnalyte, GroupedAnalyte, InterpretationRule, Analyte, TestCatalogImportResponse, DashboardData, MasterTest, ReportApprovalStatus, TestPackage, ReferringDoctor, TransitManifest } from '../types';
 
 // Use relative /api path in production so requests go through nginx proxy
 const API_BASE_URL = '/api';
@@ -9,6 +9,7 @@ type ApiErrorPayload = {
         message?: string;
         error?: string;
     fieldErrors?: Record<string, string>;
+    details?: Record<string, string>;
 };
 
 const fetchWithTimeout = async (url: string, options: RequestInit = {}, timeoutMs: number = DEFAULT_REQUEST_TIMEOUT_MS) => {
@@ -160,8 +161,9 @@ const fetchApi = async <T>(url: string, options: RequestInit = {}): Promise<T> =
             }
 
             const message = errorData.message || errorData.error || `HTTP error! status: ${response.status}`;
-            const fieldErrors = errorData.fieldErrors && Object.keys(errorData.fieldErrors).length > 0
-                ? Object.entries(errorData.fieldErrors)
+            const rawFieldErrors = errorData.fieldErrors || errorData.details;
+            const fieldErrors = rawFieldErrors && Object.keys(rawFieldErrors).length > 0
+                ? Object.entries(rawFieldErrors)
                         .map(([field, msg]) => `${field}: ${msg}`)
                         .join(', ')
                 : '';
@@ -222,10 +224,27 @@ export const addTestAnalyte = (data: any): Promise<TestAnalyte> => {
     });
 };
 
+export const getReferenceRangesByAnalyte = (analyteId: number): Promise<ReferenceRange[]> => {
+    return fetchApi<ReferenceRange[]>(`${API_BASE_URL}/reference-ranges/by-analyte/${analyteId}`);
+};
+
 export const addReferenceRange = (data: any): Promise<ReferenceRange> => {
     return fetchApi<ReferenceRange>(`${API_BASE_URL}/reference-ranges`, {
         method: 'POST',
         body: JSON.stringify(data),
+    });
+};
+
+export const updateReferenceRange = (id: number, data: any): Promise<ReferenceRange> => {
+    return fetchApi<ReferenceRange>(`${API_BASE_URL}/reference-ranges/${id}`, {
+        method: 'PUT',
+        body: JSON.stringify(data),
+    });
+};
+
+export const deleteReferenceRange = (id: number): Promise<void> => {
+    return fetchApi<void>(`${API_BASE_URL}/reference-ranges/${id}`, {
+        method: 'DELETE',
     });
 };
 
@@ -429,6 +448,27 @@ export const getAllMasterTests = (): Promise<MasterTest[]> => {
     return fetchApi<MasterTest[]>(`${API_BASE_URL}/tests`);
 };
 
+export const createCustomTest = (data: {
+    testName: string;
+    department?: string;
+    organizationId?: number;
+}): Promise<MasterTest> => {
+    return fetchApi<MasterTest>(`${API_BASE_URL}/tests`, {
+        method: 'POST',
+        body: JSON.stringify(data),
+    });
+};
+
+export const updateCustomTest = (
+    testId: number | string,
+    data: { testName?: string; department?: string }
+): Promise<MasterTest> => {
+    return fetchApi<MasterTest>(`${API_BASE_URL}/tests/${testId}`, {
+        method: 'PUT',
+        body: JSON.stringify(data),
+    });
+};
+
 export const importTestCatalogFromFile = async (file: File, dryRun: boolean): Promise<TestCatalogImportResponse> => {
     const formData = new FormData();
     formData.append('file', file);
@@ -470,6 +510,55 @@ export const registerPatient = (data: any): Promise<PatientRegistrationResponse>
         method: 'POST',
         body: JSON.stringify(data),
     });
+};
+
+export interface PatientExportRow {
+    id: number;
+    mrn: string;
+    firstName: string;
+    lastName: string;
+    gender: string;
+    dateOfBirth?: string | null;
+    contactPhone?: string | null;
+    contactEmail?: string | null;
+    testsDone?: string;
+    invoiceNumbers?: string;
+    billStatuses?: string;
+    totalBilled: number;
+    totalPaid: number;
+    totalDue: number;
+    lastPaymentMethod?: string;
+    lastPaymentDate?: string;
+}
+
+export const previewPatientData = (filters: {
+    startDate?: string;
+    endDate?: string;
+    gender?: string;
+    search?: string;
+    page?: number;
+    size?: number;
+} = {}): Promise<Paginated<PatientExportRow>> => {
+    const orgId = localStorage.getItem('organizationId') || '';
+    const params = new URLSearchParams({
+        organizationId: orgId,
+        page: String(filters.page ?? 0),
+        size: String(filters.size ?? 10),
+    });
+    if (filters.startDate) {
+        params.append('startDate', filters.startDate);
+    }
+    if (filters.endDate) {
+        params.append('endDate', filters.endDate);
+    }
+    if (filters.gender && filters.gender !== 'ALL') {
+        params.append('gender', filters.gender);
+    }
+    if (filters.search) {
+        params.append('search', filters.search);
+    }
+
+    return fetchApi<Paginated<PatientExportRow>>(`${API_BASE_URL}/patients/data/preview?${params.toString()}`);
 };
 
 export const exportPatientData = async (filters: {
@@ -599,14 +688,13 @@ export const searchEncountersWithFilters = (
     sortBy?: string,
     sortDir?: string
 ): Promise<Paginated<Encounter>> => {
-    const params = new URLSearchParams({
-        organizationId,
-        startDate,
-        endDate,
-        query,
-        page: String(page),
-        size: String(size),
-    });
+    const params = new URLSearchParams();
+    if (organizationId) params.append('organizationId', organizationId);
+    if (startDate && startDate.trim()) params.append('startDate', startDate.trim());
+    if (endDate && endDate.trim()) params.append('endDate', endDate.trim());
+    if (query && query.trim()) params.append('query', query.trim());
+    params.append('page', String(page));
+    params.append('size', String(size));
 
     if (sortBy) {
         params.append('sortBy', sortBy);
@@ -1017,8 +1105,11 @@ export const searchBills = (
     }));
 };
 
-export const getInterpretationRules = (organizationId: string, testId: string): Promise<InterpretationRule[]> => {
-    return fetchApi<InterpretationRule[]>(`${API_BASE_URL}/interpretation-rules?organizationId=${organizationId}&testId=${testId}`);
+export const getInterpretationRules = (organizationId: string, testId?: string, analyteId?: string): Promise<InterpretationRule[]> => {
+    const params = new URLSearchParams({ organizationId });
+    if (testId) params.set('testId', testId);
+    if (analyteId) params.set('analyteId', analyteId);
+    return fetchApi<InterpretationRule[]>(`${API_BASE_URL}/interpretation-rules?${params.toString()}`);
 };
 
 export const createInterpretationRule = (data: Partial<InterpretationRule>): Promise<InterpretationRule> => {
@@ -1035,4 +1126,134 @@ export const updateInterpretationRule = (ruleId: number, data: Partial<Interpret
     });
 };
 
+export const deleteInterpretationRule = (ruleId: number): Promise<void> => {
+    return fetchApi<void>(`${API_BASE_URL}/interpretation-rules/${ruleId}`, {
+        method: 'DELETE',
+    });
+};
 
+
+
+// ==================== PACKAGES API ====================
+
+export const getPackages = (organizationId: string | number): Promise<TestPackage[]> => {
+    return fetchApi<TestPackage[]>(`${API_BASE_URL}/packages?organizationId=${organizationId}`);
+};
+
+export const getPackageById = (id: string | number): Promise<TestPackage> => {
+    return fetchApi<TestPackage>(`${API_BASE_URL}/packages/${id}`);
+};
+
+export const createPackage = (organizationId: string | number, data: Partial<TestPackage> & { testIds: number[] }): Promise<TestPackage> => {
+    return fetchApi<TestPackage>(`${API_BASE_URL}/packages?organizationId=${organizationId}`, {
+        method: 'POST',
+        body: JSON.stringify(data),
+    });
+};
+
+export const updatePackage = (id: string | number, data: Partial<TestPackage> & { testIds?: number[] }): Promise<TestPackage> => {
+    return fetchApi<TestPackage>(`${API_BASE_URL}/packages/${id}`, {
+        method: 'PUT',
+        body: JSON.stringify(data),
+    });
+};
+
+export const deletePackage = (id: string | number): Promise<void> => {
+    return fetchApi<void>(`${API_BASE_URL}/packages/${id}`, {
+        method: 'DELETE',
+    });
+};
+
+// ==================== SATELLITE BRANCHES & COLLECTION CENTRES ====================
+
+export const getSatelliteBranches = (parentOrgId: string | number): Promise<Organization[]> => {
+    return fetchApi<Organization[]>(`${API_BASE_URL}/organizations/${parentOrgId}/satellite-branches`);
+};
+
+// ==================== REFERRING DOCTORS API ====================
+
+export const getReferringDoctors = (organizationId: string | number): Promise<ReferringDoctor[]> => {
+    return fetchApi<ReferringDoctor[]>(`${API_BASE_URL}/referring-doctors?organizationId=${organizationId}`);
+};
+
+export const createReferringDoctor = (organizationId: string | number, data: Partial<ReferringDoctor>): Promise<ReferringDoctor> => {
+    return fetchApi<ReferringDoctor>(`${API_BASE_URL}/referring-doctors?organizationId=${organizationId}`, {
+        method: 'POST',
+        body: JSON.stringify(data),
+    });
+};
+
+export const updateReferringDoctor = (id: string | number, data: Partial<ReferringDoctor>): Promise<ReferringDoctor> => {
+    return fetchApi<ReferringDoctor>(`${API_BASE_URL}/referring-doctors/${id}`, {
+        method: 'PUT',
+        body: JSON.stringify(data),
+    });
+};
+
+export const deleteReferringDoctor = (id: string | number): Promise<void> => {
+    return fetchApi<void>(`${API_BASE_URL}/referring-doctors/${id}`, {
+        method: 'DELETE',
+    });
+};
+
+// ==================== TRANSIT MANIFESTS API ====================
+
+export const getTransitManifests = (branchId: string | number, direction: 'all' | 'outgoing' | 'incoming' = 'all'): Promise<TransitManifest[]> => {
+    return fetchApi<TransitManifest[]>(`${API_BASE_URL}/transit-manifests?branchId=${branchId}&direction=${direction}`);
+};
+
+export const createTransitManifest = (data: {
+    originBranchId: number;
+    destinationHubId: number;
+    courierName?: string;
+    trackingPhone?: string;
+    notes?: string;
+    items: Array<{ barcode: string; tubeType: string }>;
+}): Promise<TransitManifest> => {
+    return fetchApi<TransitManifest>(`${API_BASE_URL}/transit-manifests`, {
+        method: 'POST',
+        body: JSON.stringify(data),
+    });
+};
+
+export const receiveTransitManifest = (manifestId: string | number, data: any = {}): Promise<TransitManifest> => {
+    return fetchApi<TransitManifest>(`${API_BASE_URL}/transit-manifests/${manifestId}/receive`, {
+        method: 'POST',
+        body: JSON.stringify(data),
+    });
+};
+
+// ==================== RATE CARDS API ====================
+
+export interface RateCardDto {
+    id: number;
+    organizationId: number;
+    cardName: string;
+    cardType: 'WALK_IN' | 'B2B_CLINIC' | 'CORPORATE' | 'REFERRAL_DOCTOR' | 'CAMP_PROMO';
+    discountPercentage: number;
+    isActive: boolean;
+}
+
+export const getRateCards = (organizationId: string | number): Promise<RateCardDto[]> => {
+    return fetchApi<RateCardDto[]>(`${API_BASE_URL}/rate-cards?organizationId=${organizationId}`);
+};
+
+export const createRateCard = (organizationId: string | number, data: Partial<RateCardDto>): Promise<RateCardDto> => {
+    return fetchApi<RateCardDto>(`${API_BASE_URL}/rate-cards?organizationId=${organizationId}`, {
+        method: 'POST',
+        body: JSON.stringify(data),
+    });
+};
+
+export const updateRateCard = (id: number, data: Partial<RateCardDto>): Promise<RateCardDto> => {
+    return fetchApi<RateCardDto>(`${API_BASE_URL}/rate-cards/${id}`, {
+        method: 'PUT',
+        body: JSON.stringify(data),
+    });
+};
+
+export const deleteRateCard = (id: number): Promise<void> => {
+    return fetchApi<void>(`${API_BASE_URL}/rate-cards/${id}`, {
+        method: 'DELETE',
+    });
+};

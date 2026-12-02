@@ -4,6 +4,9 @@ import { getObservationsForServiceRequest, getHistoricalObservationSeriesForServ
 import { useNotifications } from '../services/NotificationContext';
 import type { Encounter, Organization, ReportApprovalStatus, User } from '../types';
 import { WorkflowStepper } from '../components/WorkflowStepper';
+import { ChevronDown, ChevronUp, Layers, Printer, Sparkles } from 'lucide-react';
+import { UnifiedPrintModal } from '../components/actions';
+import { UnifiedPrintModal } from '../components/actions';
 
 const parseObservationId = (observationId: string): number => {
     const match = String(observationId || '').match(/(\d+)$/);
@@ -129,6 +132,30 @@ const ViewObservations: React.FC = () => {
     const [doctorUsers, setDoctorUsers] = useState<User[]>([]);
     const [selectedApprovingPractitionerId, setSelectedApprovingPractitionerId] = useState<string>('');
     const encounterErrorNotifiedRef = useRef(false);
+    const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
+    const [isPatientInfoCollapsed, setIsPatientInfoCollapsed] = useState(false);
+    const [isPrintPreviewOpen, setIsPrintPreviewOpen] = useState(false);
+    const [printReportBlob, setPrintReportBlob] = useState<Blob | null>(null);
+    const [printReportTitle, setPrintReportTitle] = useState('Diagnostic Report');
+
+    const toggleGroupCollapse = (groupName: string) => {
+        setCollapsedGroups(prev => ({
+            ...prev,
+            [groupName]: !prev[groupName]
+        }));
+    };
+
+    const expandAllGroups = () => {
+        setCollapsedGroups({});
+    };
+
+    const collapseAllGroups = () => {
+        const allCollapsed: Record<string, boolean> = {};
+        groupedObservations.forEach(([name]) => {
+            allCollapsed[name] = true;
+        });
+        setCollapsedGroups(allCollapsed);
+    };
 
     const currentRoles: string[] = (() => {
         const storedUser = localStorage.getItem('user');
@@ -476,7 +503,7 @@ const ViewObservations: React.FC = () => {
         setObservations(newObservations);
     };
 
-    const handlePrint = async (withHeader: boolean) => {
+    const handlePrint = async (selectedReportType: 'regular' | 'smart', withHeader: boolean = true) => {
         if (observations.length === 0) {
             addNotification({
                 type: 'info',
@@ -495,6 +522,8 @@ const ViewObservations: React.FC = () => {
             });
             return;
         }
+
+        setReportType(selectedReportType);
 
         try {
             const approvalStatus = await ensureApprovalReady();
@@ -515,38 +544,17 @@ const ViewObservations: React.FC = () => {
                 }
             }
 
-            const pdfBlob = await downloadReport(String(serviceRequest.id), withHeader, reportType);
-            const objectUrl = URL.createObjectURL(pdfBlob);
-            const printWindow = window.open(objectUrl, '_blank');
+            const pdfBlob = await downloadReport(String(serviceRequest.id), withHeader, selectedReportType);
+            const title = `${selectedReportType === 'smart' ? 'Smart Report' : 'Regular Report'} - ${encounter?.patientName || serviceRequest.patientName || 'Patient'}`;
+            setPrintReportBlob(pdfBlob);
+            setPrintReportTitle(title);
+            setIsPrintPreviewOpen(true);
 
-            if (printWindow) {
-                addNotification({
-                    type: 'success',
-                    title: 'PDF Ready',
-                    message: 'Report PDF generated on the backend and opened. You can print or save it.',
-                });
-                window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
-            } else {
-                const link = document.createElement('a');
-                link.href = objectUrl;
-                const fallbackFileName = buildReportDownloadName(
-                    organizationBranding?.organizationName,
-                    encounter?.patientName || serviceRequest.patientName,
-                    encounter?.mrnId || serviceRequest.patientMrn || String(serviceRequest.id),
-                    reportType
-                );
-                link.download = fallbackFileName;
-                document.body.appendChild(link);
-                link.click();
-                document.body.removeChild(link);
-                URL.revokeObjectURL(objectUrl);
-
-                addNotification({
-                    type: 'success',
-                    title: 'PDF Downloaded',
-                    message: 'Popup was blocked, so the report was downloaded instead.',
-                });
-            }
+            addNotification({
+                type: 'success',
+                title: 'Report Preview Ready',
+                message: 'Toggle With Header / Pre-printed Pad inside the preview before printing.',
+            });
         } catch (error) {
             addNotification({
                 type: 'error',
@@ -554,6 +562,26 @@ const ViewObservations: React.FC = () => {
                 message: error instanceof Error ? error.message : 'Unable to generate report PDF at the moment.',
                 persist: true,
             });
+        }
+    };
+
+    const handleTogglePreviewHeader = async (withHeader: boolean): Promise<Blob | null> => {
+        if (!serviceRequest?.id) return null;
+        try {
+            if (withHeader) {
+                await loadOrganizationBranding();
+            }
+            const pdfBlob = await downloadReport(String(serviceRequest.id), withHeader, reportType);
+            setPrintReportBlob(pdfBlob);
+            return pdfBlob;
+        } catch (error) {
+            addNotification({
+                type: 'error',
+                title: 'Header Update Failed',
+                message: error instanceof Error ? error.message : 'Unable to regenerate report PDF.',
+                persist: true,
+            });
+            return null;
         }
     };
 
@@ -697,7 +725,7 @@ const ViewObservations: React.FC = () => {
 
     if (!serviceRequest) {
         return (
-            <div className="container mx-auto px-4 py-6">
+            <div className="w-full max-w-full space-y-6">
                 <div className="bg-white p-8 rounded-xl shadow-lg max-w-2xl mx-auto text-center">
                     <h2 className="text-2xl font-bold text-gray-800 mb-2">No Service Request Found</h2>
                     <p className="text-gray-600">Please go back and select a service request to view observations.</p>
@@ -713,120 +741,227 @@ const ViewObservations: React.FC = () => {
     }
 
     return (
-        <div className="container mx-auto px-4 py-6">
-            <div className="bg-white p-8 rounded-xl shadow-lg max-w-4xl mx-auto">
-                <h2 className="text-3xl font-bold text-gray-800 mb-2">View/Edit Observations for {serviceRequest.patientName}</h2>
+        <div className="w-full max-w-full space-y-6">
+            <div className="bg-white p-6 sm:p-8 rounded-xl shadow-lg border border-cyan-100 w-full">
+                {/* Collapsible Patient Header */}
+                <div className="bg-gradient-to-r from-slate-50 to-cyan-50/40 border border-slate-200 rounded-xl p-4 mb-6 transition-all">
+                    <div className="flex items-center justify-between flex-wrap gap-3">
+                        <div className="flex items-center gap-3">
+                            <div className="w-10 h-10 rounded-full bg-gradient-to-br from-cyan-600 to-teal-600 flex items-center justify-center text-white font-bold text-base shadow-sm">
+                                {(serviceRequest.patientName || 'P')[0]?.toUpperCase()}
+                            </div>
+                            <div>
+                                <h2 className="text-xl font-bold text-gray-900 flex items-center gap-2">
+                                    {serviceRequest.patientName}
+                                    {encounter?.gender && (
+                                        <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-cyan-100 text-cyan-800">
+                                            {encounter.gender}{encounter?.age ? `, ${encounter.age}y` : ''}
+                                        </span>
+                                    )}
+                                </h2>
+                                <p className="text-xs text-gray-500 font-mono">
+                                    MRN: <span className="font-semibold text-gray-700">{encounter?.mrnId || serviceRequest.patientMrn || '-'}</span> | Order: <span className="font-semibold text-gray-700">{serviceRequest.localOrderValue || serviceRequest.id}</span>
+                                </p>
+                            </div>
+                        </div>
+                        <button
+                            type="button"
+                            onClick={() => setIsPatientInfoCollapsed(!isPatientInfoCollapsed)}
+                            className="text-xs text-cyan-700 hover:text-cyan-900 font-medium flex items-center gap-1.5 bg-white px-3 py-1.5 rounded-lg border border-gray-200 shadow-2xs hover:bg-gray-50 transition-all cursor-pointer"
+                        >
+                            <span>{isPatientInfoCollapsed ? 'Show Demographics' : 'Hide Demographics'}</span>
+                            {isPatientInfoCollapsed ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronUp className="w-3.5 h-3.5" />}
+                        </button>
+                    </div>
+
+                    {!isPatientInfoCollapsed && encounter && (
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-4 pt-3 border-t border-slate-200/80 text-xs">
+                            <div>
+                                <span className="text-gray-500 block">Encounter / Visit:</span>
+                                <span className="font-semibold text-gray-800 font-mono tabular-nums">{encounter.localEncounterValue || encounter.id}</span>
+                            </div>
+                            <div>
+                                <span className="text-gray-500 block">Visit Date:</span>
+                                <span className="font-semibold text-gray-800 font-mono tabular-nums">{encounter.createdDate ? new Date(encounter.createdDate).toLocaleDateString() : '-'}</span>
+                            </div>
+                            <div>
+                                <span className="text-gray-500 block">Status:</span>
+                                <span className="font-semibold text-cyan-700">{encounter.status}</span>
+                            </div>
+                            <div>
+                                <span className="text-gray-500 block">Organization:</span>
+                                <span className="font-semibold text-gray-800">{organizationBranding?.name || encounter.organizationName || 'Default Lab'}</span>
+                            </div>
+                        </div>
+                    )}
+                </div>
                 {encounter && (
-                    <div className="mb-6">
+                    <div className="mb-6 bg-slate-50 border border-slate-200 rounded-xl p-3 sm:p-4 shadow-2xs">
                         <WorkflowStepper
                             status={
                                 reportApprovalStatus?.ready ? 'APPROVED' : (encounter?.status || 'IN_PROGRESS')
                             }
                             hasTests={true}
+                            theme="light"
                         />
                     </div>
                 )}
-                <div className="space-y-6">
-                    {groupedObservations.map(([testName, testObservations]: [string, Array<{ obs: any; index: number }>]) => (
-                        <div key={testName} className="overflow-x-auto border border-gray-200 rounded-lg">
-                            <div className="bg-gradient-to-r from-cyan-50 to-teal-50 px-4 py-3 border-b border-gray-200">
-                                <h4 className="text-lg font-bold text-cyan-900 flex items-center gap-2">
-                                    <span className="w-1 h-6 bg-cyan-600 rounded-full"></span>
-                                    {testName}
-                                </h4>
-                            </div>
-                            <table className="min-w-full divide-y divide-gray-200">
-                                <thead className="bg-gray-50">
-                                    <tr>
-                                        <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Analyte</th>
-                                        <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Result</th>
-                                        <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Unit</th>
-                                        <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Reference Range</th>
-                                        <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Notes</th>
-                                        <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Action</th>
-                                    </tr>
-                                </thead>
-                                <tbody className="bg-white divide-y divide-gray-200">
-                                    {testObservations.map(({ obs, index }) => {
-                                        const isUrineCoded = isUrinalysisCodedObservation(obs);
-                                        const codedOptions = isUrineCoded ? getCodedDropdownOptions(obs) : [];
+                {/* Test Panels Toolbar */}
+                <div className="flex items-center justify-between flex-wrap gap-3 pb-3 border-b border-gray-200 mb-4">
+                    <div className="flex items-center gap-2.5">
+                        <h3 className="text-lg font-bold text-gray-900">Clinical Test Panels</h3>
+                        <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-cyan-100 text-cyan-800 border border-cyan-200">
+                            {groupedObservations.length} {groupedObservations.length === 1 ? 'Panel' : 'Panels'}
+                        </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                        <button
+                            type="button"
+                            onClick={expandAllGroups}
+                            className="px-2.5 py-1 text-xs font-semibold text-cyan-700 bg-cyan-50 hover:bg-cyan-100 rounded-md border border-cyan-200 transition-colors"
+                        >
+                            Expand All
+                        </button>
+                        <button
+                            type="button"
+                            onClick={collapseAllGroups}
+                            className="px-2.5 py-1 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-md border border-slate-300 transition-colors"
+                        >
+                            Collapse All
+                        </button>
+                    </div>
+                </div>
 
-                                        return (
-                                            <tr key={obs.id || `${getObservationCompositeKey(obs)}-${index}`} className={obs.isEditing ? 'bg-cyan-50/40' : ''}>
-                                                <td className="px-4 py-2 font-medium text-gray-800">{obs.analyteName || '-'}</td>
-                                                <td className="px-4 py-2">
-                                                    {obs.isEditing ? (
-                                                        isUrineCoded ? (
-                                                            <div className="flex flex-col gap-1">
-                                                                <input
-                                                                    type="text"
-                                                                    list={`urine-coded-options-${index}`}
-                                                                    value={obs.valueCode ?? ''}
-                                                                    onChange={(e) => handleValueChange(index, e.target.value)}
-                                                                    placeholder="Select or type value"
-                                                                    className="w-40 px-2 py-1 border-2 border-gray-300 rounded-md shadow-sm focus:ring-2 focus:ring-cyan-500"
-                                                                />
-                                                                <datalist id={`urine-coded-options-${index}`}>
-                                                                    {codedOptions.map((option) => (
-                                                                        <option key={option} value={option} />
-                                                                    ))}
-                                                                </datalist>
-                                                                <p className="text-[11px] text-gray-500">Suggested values shown - you can also type a custom value.</p>
-                                                            </div>
-                                                        ) : (
-                                                            <input
-                                                                type={obs.resultType === 'numeric' ? 'number' : 'text'}
-                                                                value={obs.resultType === 'numeric' ? (obs.valueNumeric ?? '') : (obs.valueString ?? obs.valueCode ?? '')}
-                                                                onChange={(e) => handleValueChange(index, e.target.value)}
-                                                                step={obs.resultType === 'numeric' ? 'any' : undefined}
-                                                                className="w-40 px-2 py-1 border-2 border-gray-300 rounded-md shadow-sm focus:ring-2 focus:ring-cyan-500"
-                                                            />
-                                                        )
-                                                    ) : (
-                                                        <span className="text-gray-800">{getObservationDisplayValue(obs)}</span>
-                                                    )}
-                                                </td>
-                                                <td className="px-4 py-2 text-sm text-gray-700">{obs.unit || '-'}</td>
-                                                <td className="px-4 py-2 text-sm text-gray-600">{obs.referenceRange || '-'}</td>
-                                                <td className="px-4 py-2">
-                                                    {obs.isEditing ? (
-                                                        <textarea
-                                                            value={obs.comments || ''}
-                                                            onChange={(e) => handleCommentsChange(index, e.target.value)}
-                                                            rows={2}
-                                                            placeholder="Add comments..."
-                                                            className="w-full min-w-[220px] px-2 py-1 border-2 border-gray-300 rounded-md shadow-sm focus:ring-2 focus:ring-cyan-500 text-sm"
-                                                        />
-                                                    ) : (
-                                                        <span className="text-sm text-gray-700 italic">{obs.comments || '-'}</span>
-                                                    )}
-                                                </td>
-                                                <td className="px-4 py-2">
-                                                    {obs.isEditing ? (
-                                                        <button
-                                                            onClick={() => handleSave(index)}
-                                                            disabled={isLoading || reportApprovalStatus?.ready}
-                                                            className="px-3 py-1 bg-green-500 text-white text-sm font-semibold rounded-lg hover:bg-green-600 disabled:opacity-50"
-                                                        >
-                                                            {isLoading ? 'Saving...' : 'Save'}
-                                                        </button>
-                                                    ) : (
-                                                        <button
-                                                            onClick={() => toggleEditMode(index)}
-                                                            disabled={reportApprovalStatus?.ready}
-                                                            className="px-3 py-1 bg-blue-500 text-white text-sm font-semibold rounded-lg hover:bg-blue-600 disabled:opacity-50 disabled:bg-gray-400"
-                                                        >
-                                                            {reportApprovalStatus?.ready ? 'Locked' : 'Edit'}
-                                                        </button>
-                                                    )}
-                                                </td>
-                                            </tr>
-                                        );
-                                    })}
-                                </tbody>
-                            </table>
-                        </div>
-                    ))}
+                <div className="space-y-4">
+                    {groupedObservations.map(([testName, testObservations]: [string, Array<{ obs: any; index: number }>]) => {
+                        const isCollapsed = Boolean(collapsedGroups[testName]);
+                        const filledCount = testObservations.filter(t => Boolean(t.obs.valueNumeric !== null && t.obs.valueNumeric !== undefined && t.obs.valueNumeric !== '' || t.obs.valueString || t.obs.valueCode)).length;
+
+                        return (
+                            <div key={testName} className="border border-gray-200 rounded-xl overflow-hidden shadow-xs transition-all bg-white">
+                                <div
+                                    onClick={() => toggleGroupCollapse(testName)}
+                                    className="bg-gradient-to-r from-cyan-50/80 via-teal-50/50 to-white px-4 py-3 border-b border-gray-200 flex items-center justify-between hover:bg-cyan-100/50 transition-colors cursor-pointer select-none"
+                                >
+                                    <div className="flex items-center gap-3">
+                                        <span className="w-1.5 h-6 bg-cyan-600 rounded-full"></span>
+                                        <h4 className="text-base font-bold text-cyan-950">
+                                            {testName}
+                                        </h4>
+                                        <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-white border border-cyan-200 text-cyan-800 font-mono tabular-nums">
+                                            {filledCount}/{testObservations.length} Analytes
+                                        </span>
+                                    </div>
+                                    <div className="flex items-center gap-2">
+                                        <span className="text-xs text-gray-500 font-medium">
+                                            {isCollapsed ? 'Expand panel' : 'Collapse panel'}
+                                        </span>
+                                        <button
+                                            type="button"
+                                            className="p-1 rounded-md hover:bg-gray-200/60 text-gray-600 transition-colors"
+                                            aria-label={isCollapsed ? 'Expand' : 'Collapse'}
+                                        >
+                                            {isCollapsed ? <ChevronDown className="w-4 h-4" /> : <ChevronUp className="w-4 h-4" />}
+                                        </button>
+                                    </div>
+                                </div>
+                                {!isCollapsed && (
+                                    <div className="overflow-x-auto">
+                                        <table className="min-w-full divide-y divide-gray-200">
+                                            <thead className="bg-gray-50">
+                                                <tr>
+                                                    <th className="px-4 py-2.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Analyte</th>
+                                                    <th className="px-4 py-2.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Result</th>
+                                                    <th className="px-4 py-2.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Unit</th>
+                                                    <th className="px-4 py-2.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Reference Range</th>
+                                                    <th className="px-4 py-2.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Notes</th>
+                                                    <th className="px-4 py-2.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Action</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody className="bg-white divide-y divide-gray-200">
+                                                {testObservations.map(({ obs, index }) => {
+                                                    const isUrineCoded = isUrinalysisCodedObservation(obs);
+                                                    const codedOptions = isUrineCoded ? getCodedDropdownOptions(obs) : [];
+
+                                                    return (
+                                                        <tr key={obs.id || `${getObservationCompositeKey(obs)}-${index}`} className={obs.isEditing ? 'bg-cyan-50/40' : 'hover:bg-gray-50/80 transition-colors'}>
+                                                            <td className="px-4 py-2.5 font-medium text-gray-800">{obs.analyteName || '-'}</td>
+                                                            <td className="px-4 py-2.5 font-mono tabular-nums">
+                                                                {obs.isEditing ? (
+                                                                    isUrineCoded ? (
+                                                                        <div className="flex flex-col gap-1">
+                                                                            <input
+                                                                                type="text"
+                                                                                list={`urine-coded-options-${index}`}
+                                                                                value={obs.valueCode ?? ''}
+                                                                                onChange={(e) => handleValueChange(index, e.target.value)}
+                                                                                placeholder="Select or type value"
+                                                                                className="w-40 px-2 py-1 border-2 border-gray-300 rounded-md shadow-sm focus:ring-2 focus:ring-cyan-500"
+                                                                            />
+                                                                            <datalist id={`urine-coded-options-${index}`}>
+                                                                                {codedOptions.map((option) => (
+                                                                                    <option key={option} value={option} />
+                                                                                ))}
+                                                                            </datalist>
+                                                                            <p className="text-[11px] text-gray-500">Suggested values shown - you can also type a custom value.</p>
+                                                                        </div>
+                                                                    ) : (
+                                                                        <input
+                                                                            type={obs.resultType === 'numeric' ? 'number' : 'text'}
+                                                                            value={obs.resultType === 'numeric' ? (obs.valueNumeric ?? '') : (obs.valueString ?? obs.valueCode ?? '')}
+                                                                            onChange={(e) => handleValueChange(index, e.target.value)}
+                                                                            step={obs.resultType === 'numeric' ? 'any' : undefined}
+                                                                            className="w-40 px-2 py-1 border-2 border-gray-300 rounded-md shadow-sm focus:ring-2 focus:ring-cyan-500"
+                                                                        />
+                                                                    )
+                                                                ) : (
+                                                                    <span className="text-gray-800 font-semibold">{getObservationDisplayValue(obs)}</span>
+                                                                )}
+                                                            </td>
+                                                            <td className="px-4 py-2.5 text-sm text-gray-700 font-mono">{obs.unit || '-'}</td>
+                                                            <td className="px-4 py-2.5 text-sm text-gray-600 font-mono tabular-nums">{obs.referenceRange || '-'}</td>
+                                                            <td className="px-4 py-2.5">
+                                                                {obs.isEditing ? (
+                                                                    <textarea
+                                                                        value={obs.comments || ''}
+                                                                        onChange={(e) => handleCommentsChange(index, e.target.value)}
+                                                                        rows={2}
+                                                                        placeholder="Add comments..."
+                                                                        className="w-full min-w-[220px] px-2 py-1 border-2 border-gray-300 rounded-md shadow-sm focus:ring-2 focus:ring-cyan-500 text-sm"
+                                                                    />
+                                                                ) : (
+                                                                    <span className="text-sm text-gray-700 italic">{obs.comments || '-'}</span>
+                                                                )}
+                                                            </td>
+                                                            <td className="px-4 py-2.5">
+                                                                {obs.isEditing ? (
+                                                                    <button
+                                                                        onClick={() => handleSave(index)}
+                                                                        disabled={isLoading || reportApprovalStatus?.ready}
+                                                                        className="px-3 py-1 bg-green-500 text-white text-sm font-semibold rounded-lg hover:bg-green-600 disabled:opacity-50"
+                                                                    >
+                                                                        {isLoading ? 'Saving...' : 'Save'}
+                                                                    </button>
+                                                                ) : (
+                                                                    <button
+                                                                        onClick={() => toggleEditMode(index)}
+                                                                        disabled={reportApprovalStatus?.ready}
+                                                                        className="px-3 py-1 bg-blue-500 text-white text-sm font-semibold rounded-lg hover:bg-blue-600 disabled:opacity-50 disabled:bg-gray-400"
+                                                                    >
+                                                                        {reportApprovalStatus?.ready ? 'Locked' : 'Edit'}
+                                                                    </button>
+                                                                )}
+                                                            </td>
+                                                        </tr>
+                                                    );
+                                                })}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                )}
+                            </div>
+                        );
+                    })}
                 </div>
                 <div className="mt-8 space-y-4">
                     <div className="rounded-xl border border-gray-200 bg-white p-4">
@@ -914,62 +1049,58 @@ const ViewObservations: React.FC = () => {
                         </div>
                     </div>
 
-                    <div className="rounded-xl border border-gray-200 bg-gray-50 p-4">
-                        <p className="text-sm font-semibold text-gray-800 mb-3">Report Style</p>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <div className="text-center space-y-3 pt-2">
+                        <div className="flex flex-wrap gap-3 justify-center">
                             <button
-                                type="button"
-                                onClick={() => setReportType('regular')}
-                                className={`text-left rounded-lg border px-4 py-3 transition ${reportType === 'regular'
-                                    ? 'border-cyan-500 bg-cyan-50 shadow-sm'
-                                    : 'border-gray-200 bg-white hover:border-cyan-300'
-                                    }`}
+                                onClick={() => navigate(-1)}
+                                className="px-8 py-3 bg-gray-500 text-white font-semibold rounded-lg shadow-md hover:bg-gray-600 transition-all hover:shadow-lg cursor-pointer"
                             >
-                                <p className="font-semibold text-gray-900">Regular Report</p>
-                                <p className="text-xs text-gray-600 mt-1">Text-intensive classic format for detailed reading.</p>
+                                Back
                             </button>
                             <button
-                                type="button"
-                                onClick={() => setReportType('smart')}
-                                className={`text-left rounded-lg border px-4 py-3 transition ${reportType === 'smart'
-                                    ? 'border-teal-500 bg-teal-50 shadow-sm'
-                                    : 'border-gray-200 bg-white hover:border-teal-300'
-                                    }`}
+                                onClick={() => handlePrint('regular', true)}
+                                disabled={isBrandingLoading || !encounter || isApprovalChecking}
+                                title={!encounter ? 'Encounter details are required for printing' : 'Open Regular Report print preview'}
+                                className="px-8 py-3 bg-gradient-to-r from-cyan-500 to-teal-600 text-white font-semibold rounded-lg shadow-md hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed transition-all hover:from-cyan-600 hover:to-teal-700 flex items-center gap-2 cursor-pointer"
                             >
-                                <p className="font-semibold text-gray-900">Smart Report</p>
-                                <p className="text-xs text-gray-600 mt-1">Modern cards, highlights, status badges and dashboard-like summary.</p>
+                                <Printer className="w-4 h-4" />
+                                <span>{isBrandingLoading ? 'Preparing...' : 'Regular Report'}</span>
+                            </button>
+                            <button
+                                onClick={() => handlePrint('smart', true)}
+                                disabled={isBrandingLoading || !encounter || isApprovalChecking}
+                                title={!encounter ? 'Encounter details are required for printing' : 'Open AI Smart Report print preview'}
+                                className="px-8 py-3 bg-gradient-to-r from-purple-500 to-indigo-600 text-white font-semibold rounded-lg shadow-md hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed transition-all hover:from-purple-600 hover:to-indigo-700 flex items-center gap-2 cursor-pointer"
+                            >
+                                <Sparkles className="w-4 h-4" />
+                                <span>{isBrandingLoading ? 'Preparing...' : 'Smart Report'}</span>
                             </button>
                         </div>
-                    </div>
-
-                    <div className="text-center space-y-3">
-                    <div className="flex gap-3 justify-center">
-                        <button
-                            onClick={() => navigate(-1)}
-                            className="px-8 py-3 bg-gray-500 text-white font-semibold rounded-lg shadow-md hover:bg-gray-600 transition-all hover:shadow-lg"
-                        >
-                            Back
-                        </button>
-                        <button
-                            onClick={() => handlePrint(true)}
-                            disabled={isBrandingLoading || !encounter || isApprovalChecking}
-                            title={!encounter ? 'Encounter details are required for printing' : undefined}
-                            className="px-8 py-3 bg-gradient-to-r from-cyan-500 to-teal-600 text-white font-semibold rounded-lg shadow-md hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed transition-all hover:from-cyan-600 hover:to-teal-700"
-                        >
-                            {isBrandingLoading ? 'Preparing...' : `${isReportDownloadReady ? 'Download' : 'Generate'} ${reportType === 'smart' ? 'Smart' : 'Regular'} PDF with Header`}
-                        </button>
-                        <button
-                            onClick={() => handlePrint(false)}
-                            disabled={!encounter || isApprovalChecking}
-                            title={!encounter ? 'Encounter details are required for printing' : undefined}
-                            className="px-8 py-3 bg-gradient-to-r from-purple-500 to-indigo-600 text-white font-semibold rounded-lg shadow-md hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed transition-all hover:from-purple-600 hover:to-indigo-700"
-                        >
-                            {`${isReportDownloadReady ? 'Download' : 'Generate'} ${reportType === 'smart' ? 'Smart' : 'Regular'} PDF without Header`}
-                        </button>
-                    </div>
+                        <p className="text-xs text-slate-500">
+                            Both options open the unified print preview where you can switch between <strong>With Header</strong> and <strong>Pre-printed Pad</strong> before printing.
+                        </p>
                     </div>
                 </div>
             </div>
+
+            <UnifiedPrintModal
+                isOpen={isPrintPreviewOpen}
+                onClose={() => {
+                    setIsPrintPreviewOpen(false);
+                    setPrintReportBlob(null);
+                }}
+                printType="report"
+                reportBlob={printReportBlob}
+                reportTitle={printReportTitle}
+                reportFileName={buildReportDownloadName(
+                    organizationBranding?.organizationName,
+                    encounter?.patientName || serviceRequest?.patientName,
+                    encounter?.mrnId || serviceRequest?.patientMrn || String(serviceRequest?.id || ''),
+                    reportType
+                )}
+                onToggleReportHeader={handleTogglePreviewHeader}
+                defaultIncludeHeader={true}
+            />
         </div>
     );
 };

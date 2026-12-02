@@ -149,6 +149,7 @@ export interface OrganizationTest {
     testLocalCode: string;
     testCode?: string;
     testName: string;
+    department?: string;
     isEnabled: boolean;
     price: number | null;
     analyteIds?: number[];
@@ -238,8 +239,12 @@ export interface ReferenceRange {
     gender: 'male' | 'female' | null;
     minAgeYears: number | null;
     maxAgeYears: number | null;
+    minAgeDays?: number | null;
+    maxAgeDays?: number | null;
     lowValue: number | null;
     highValue: number | null;
+    criticalLow?: number | null;
+    criticalHigh?: number | null;
     textRange: string;
     interpretationCode: string;
 }
@@ -289,6 +294,9 @@ export interface Organization {
     reportFooterMarginMm?: number | null;
     reportHeaderHeightMm?: number | null;
     reportFooterHeightMm?: number | null;
+    parentOrganizationId?: number | null;
+    isCollectionCentre?: boolean;
+    b2bDiscountPercent?: number;
 }
 
 export interface Encounter {
@@ -299,6 +307,7 @@ export interface Encounter {
     patientGender: string;
     mrnId: string;
     referenceDoctor: string;
+    referringDoctorId?: number;
     date: string;
     collectionDate: string;
     sampleType: string;
@@ -410,9 +419,12 @@ export interface Bill {
 }
 
 export interface BillableTest {
-    testId: number;
+    testId: number | null;
     testName: string;
     price: number;
+    sourceType?: 'PACKAGE' | 'TEST';
+    packageId?: number;
+    includedTests?: string[];
 }
 
 export interface BillableServiceRequest {
@@ -462,4 +474,67 @@ export interface DashboardData {
     pendingServiceRequests: number;
     weeklyRevenue: DashboardWeeklyRevenueItem[];
     averageTat: number;
+}
+
+
+export interface PackageTestSummary {
+    testId: number;
+    testName: string;
+    localCode: string;
+    department?: string;
+}
+
+export interface TestPackage {
+    id: number;
+    organizationId: number;
+    packageName: string;
+    packageCode: string;
+    description?: string;
+    price: number;
+    fastingRequired: boolean;
+    tatHours: number;
+    isActive: boolean;
+    tests: PackageTestSummary[];
+    createdAt?: string;
+    updatedAt?: string;
+}
+
+export interface ReferringDoctor {
+    id: number;
+    organizationId: number;
+    doctorName: string;
+    clinicName?: string;
+    contactPhone?: string;
+    contactEmail?: string;
+    mciRegNo?: string;
+    commissionPercent: number;
+    isActive: boolean;
+    createdAt?: string;
+    updatedAt?: string;
+}
+
+export interface TransitManifestItem {
+    id?: number;
+    barcode: string;
+    tubeType: string;
+    status: 'IN_TRANSIT' | 'ACCEPTED' | 'REJECTED';
+    rejectionReason?: string;
+    verifiedAt?: string;
+}
+
+export interface TransitManifest {
+    id: number;
+    manifestNumber: string;
+    originBranch: Organization;
+    destinationHub: Organization;
+    courierName?: string;
+    trackingPhone?: string;
+    status: 'DISPATCHED' | 'RECEIVED' | 'PARTIALLY_RECEIVED' | 'REJECTED';
+    totalTubes: number;
+    notes?: string;
+    dispatchedAt: string;
+    receivedAt?: string;
+    items: TransitManifestItem[];
+    createdAt?: string;
+    updatedAt?: string;
 }

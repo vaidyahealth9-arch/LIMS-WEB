@@ -207,7 +207,7 @@ const Dashboard: React.FC = () => {
     }, [selectedTimescale]);
 
     return (
-        <div className="container mx-auto px-4 py-6">
+        <div className="w-full max-w-full space-y-6">
             {/* Header */}
             <div className="mb-8">
                 <h2 className="text-3xl font-bold bg-gradient-to-r from-cyan-600 to-teal-600 bg-clip-text text-transparent mb-2">

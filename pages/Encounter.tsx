@@ -2,6 +2,8 @@ import React, { useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { createEncounter } from '../services/api';
 import { useNotifications } from '../services/NotificationContext';
+import ReferringDoctorSelect from '../components/common/ReferringDoctorSelect';
+import { ChevronDown, ChevronUp } from 'lucide-react';
 
 const Encounter: React.FC = () => {
     const navigate = useNavigate();
@@ -12,8 +14,10 @@ const Encounter: React.FC = () => {
     const [status, setStatus] = useState('ARRIVED');
     const [encounterClass, setEncounterClass] = useState('AMB');
     const [referenceDoctor, setReferenceDoctor] = useState('');
+    const [referringDoctorId, setReferringDoctorId] = useState<number | null>(null);
     const [createdEncounter, setCreatedEncounter] = useState<null | { id: number; localEncounterValue?: string }>(null);
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const [isPatientInfoCollapsed, setIsPatientInfoCollapsed] = useState(false);
     const submitLockRef = useRef(false);
 
     const resolvedServiceProviderId = useMemo(() => {
@@ -32,7 +36,7 @@ const Encounter: React.FC = () => {
 
     if (!patient) {
         return (
-            <div className="container mx-auto px-4 py-6">
+            <div className="w-full max-w-full space-y-6">
                 <div className="bg-white p-8 rounded-xl shadow-lg max-w-2xl mx-auto text-center">
                     <div className="mb-6">
                         <div className="w-20 h-20 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
@@ -80,6 +84,7 @@ const Encounter: React.FC = () => {
             encounterClass,
             serviceProviderId: resolvedServiceProviderId,
             referenceDoctor: referenceDoctor.trim(),
+            ...(referringDoctorId ? { referringDoctorId } : {}),
             patientName: `${patient.firstName} ${patient.lastName}`,
             mrnId: patient.localMrnValue,
             date: new Date(startTime).toISOString()
@@ -93,7 +98,7 @@ const Encounter: React.FC = () => {
             addNotification({
                 type: 'success',
                 title: `Encounter created for ${patient.firstName} ${patient.lastName}`,
-                message: `Encounter ID: ${result.localEncounterValue || result.id} • MRN: ${patient.localMrnValue} • Dr. ${referenceDoctor} • ${status}`,
+                message: `Encounter ID: ${result.localEncounterValue || result.id} • MRN: ${patient.localMrnValue} • ${referenceDoctor.trim().toLowerCase().startsWith('dr.') ? referenceDoctor.trim() : `Dr. ${referenceDoctor.trim()}`} • ${status}`,
                 duration: 5000 // Increased duration to ensure user sees the ID
             });
             // Continue workflow: Encounter -> Add Tests
@@ -115,9 +120,9 @@ const Encounter: React.FC = () => {
     };
 
     return (
-        <div className="container mx-auto px-4 py-6">
+        <div className="w-full max-w-full space-y-6">
             {/* Header */}
-            <div className="mb-6 p-6 rounded-xl" style={{ background: 'linear-gradient(135deg, #0891b2 0%, #0e7490 100%)' }}>
+            <div className="mb-6 p-6 sm:p-7 rounded-2xl shadow-lg border border-cyan-500/30 bg-gradient-to-r from-cyan-600 to-teal-700">
                 <div className="flex items-center gap-3">
                     <div className="w-12 h-12 bg-white/20 rounded-lg flex items-center justify-center backdrop-blur-sm">
                         <svg className="w-7 h-7 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -131,7 +136,7 @@ const Encounter: React.FC = () => {
                 </div>
             </div>
 
-            <div className="bg-white p-8 rounded-xl shadow-lg max-w-5xl mx-auto">
+            <div className="bg-white p-8 rounded-xl shadow-lg w-full max-w-7xl mx-auto">
             
             {createdEncounter && (
                 <div className="mb-6 p-6 border-2 border-emerald-300 rounded-xl bg-gradient-to-r from-emerald-50 to-teal-50 shadow-sm">
@@ -160,46 +165,58 @@ const Encounter: React.FC = () => {
             )}
             
             {/* Patient Information Card */}
-            <div className="mb-8 p-6 border-2 border-gray-200 rounded-xl bg-gradient-to-br from-gray-50 to-white">
-                <div className="flex items-center gap-2 mb-4">
-                    <div className="w-1 h-6 bg-gradient-to-b from-cyan-500 to-teal-500 rounded-full"></div>
-                    <h3 className="text-lg font-bold text-gray-800">Patient Information</h3>
+            <div className="mb-8 p-6 border-2 border-gray-200 rounded-xl bg-gradient-to-br from-gray-50 to-white transition-all">
+                <div className="flex items-center justify-between mb-4">
+                    <div className="flex items-center gap-2">
+                        <div className="w-1 h-6 bg-gradient-to-b from-cyan-500 to-teal-500 rounded-full"></div>
+                        <h3 className="text-lg font-bold text-gray-800">Patient Information</h3>
+                    </div>
+                    <button
+                        type="button"
+                        onClick={() => setIsPatientInfoCollapsed(!isPatientInfoCollapsed)}
+                        className="text-xs font-semibold text-cyan-700 hover:text-cyan-900 flex items-center gap-1 bg-white px-3 py-1.5 rounded-lg border border-gray-200 shadow-2xs hover:bg-gray-50 transition-all cursor-pointer"
+                    >
+                        <span>{isPatientInfoCollapsed ? 'Show Details' : 'Hide Details'}</span>
+                        {isPatientInfoCollapsed ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronUp className="w-3.5 h-3.5" />}
+                    </button>
                 </div>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    <div className="flex items-center gap-3 p-3 bg-white rounded-lg border border-gray-200">
-                        <div className="w-10 h-10 bg-cyan-100 rounded-full flex items-center justify-center">
-                            <svg className="w-5 h-5 text-cyan-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                            </svg>
+                {!isPatientInfoCollapsed && (
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div className="flex items-center gap-3 p-3 bg-white rounded-lg border border-gray-200">
+                            <div className="w-10 h-10 bg-cyan-100 rounded-full flex items-center justify-center">
+                                <svg className="w-5 h-5 text-cyan-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                                </svg>
+                            </div>
+                            <div>
+                                <p className="text-xs text-gray-500 font-medium">Patient Name</p>
+                                <p className="text-sm font-bold text-gray-800">{patient.firstName} {patient.lastName}</p>
+                            </div>
                         </div>
-                        <div>
-                            <p className="text-xs text-gray-500 font-medium">Patient Name</p>
-                            <p className="text-sm font-bold text-gray-800">{patient.firstName} {patient.lastName}</p>
+                        <div className="flex items-center gap-3 p-3 bg-white rounded-lg border border-gray-200">
+                            <div className="w-10 h-10 bg-teal-100 rounded-full flex items-center justify-center">
+                                <svg className="w-5 h-5 text-teal-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 6H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V8a2 2 0 00-2-2h-5m-4 0V5a2 2 0 114 0v1m-4 0a2 2 0 104 0m-5 8a2 2 0 100-4 2 2 0 000 4zm0 0c1.306 0 2.417.835 2.83 2M9 14a3.001 3.001 0 00-2.83 2M15 11h3m-3 4h2" />
+                                </svg>
+                            </div>
+                            <div>
+                                <p className="text-xs text-gray-500 font-medium">MRN</p>
+                                <p className="text-sm font-bold text-gray-800 font-mono">{patient.localMrnValue}</p>
+                            </div>
+                        </div>
+                        <div className="flex items-center gap-3 p-3 bg-white rounded-lg border border-gray-200">
+                            <div className="w-10 h-10 bg-purple-100 rounded-full flex items-center justify-center">
+                                <svg className="w-5 h-5 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                                </svg>
+                            </div>
+                            <div>
+                                <p className="text-xs text-gray-500 font-medium">Date of Birth</p>
+                                <p className="text-sm font-bold text-gray-800 font-mono tabular-nums">{new Date(patient.dateOfBirth).toLocaleDateString()}</p>
+                            </div>
                         </div>
                     </div>
-                    <div className="flex items-center gap-3 p-3 bg-white rounded-lg border border-gray-200">
-                        <div className="w-10 h-10 bg-teal-100 rounded-full flex items-center justify-center">
-                            <svg className="w-5 h-5 text-teal-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 6H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V8a2 2 0 00-2-2h-5m-4 0V5a2 2 0 114 0v1m-4 0a2 2 0 104 0m-5 8a2 2 0 100-4 2 2 0 000 4zm0 0c1.306 0 2.417.835 2.83 2M9 14a3.001 3.001 0 00-2.83 2M15 11h3m-3 4h2" />
-                            </svg>
-                        </div>
-                        <div>
-                            <p className="text-xs text-gray-500 font-medium">MRN</p>
-                            <p className="text-sm font-bold text-gray-800">{patient.localMrnValue}</p>
-                        </div>
-                    </div>
-                    <div className="flex items-center gap-3 p-3 bg-white rounded-lg border border-gray-200">
-                        <div className="w-10 h-10 bg-purple-100 rounded-full flex items-center justify-center">
-                            <svg className="w-5 h-5 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                            </svg>
-                        </div>
-                        <div>
-                            <p className="text-xs text-gray-500 font-medium">Date of Birth</p>
-                            <p className="text-sm font-bold text-gray-800">{new Date(patient.dateOfBirth).toLocaleDateString()}</p>
-                        </div>
-                    </div>
-                </div>
+                )}
             </div>
 
             <form onSubmit={handleSubmit}>
@@ -230,16 +247,17 @@ const Encounter: React.FC = () => {
                         <label htmlFor="ref-doctor" className="block text-sm font-semibold text-gray-700 mb-2">
                             Referring Doctor <span className="text-red-500">*</span>
                         </label>
-                        <input
-                            type="text"
+                        <ReferringDoctorSelect
                             id="ref-doctor"
+                            organizationId={resolvedServiceProviderId}
                             value={referenceDoctor}
-                            onChange={(e) => setReferenceDoctor(e.target.value)}
-                            className={`w-full px-4 py-2.5 border-2 rounded-lg shadow-sm focus:ring-2 focus:ring-cyan-500 transition-all hover:border-gray-300 ${
-                                referenceDoctor.trim() === '' ? 'border-red-300 focus:border-red-500' : 'border-gray-200 focus:border-cyan-500'
-                            }`}
+                            selectedDoctorId={referringDoctorId}
+                            onChange={(doctorName, doctorId) => {
+                                setReferenceDoctor(doctorName);
+                                setReferringDoctorId(doctorId);
+                            }}
                             required
-                            placeholder="Enter referring doctor's name"
+                            placeholder="Type referring doctor's name to search or create..."
                         />
                         {referenceDoctor.trim() === '' && (
                             <p className="mt-1 text-xs text-red-500 flex items-center gap-1">

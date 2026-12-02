@@ -9,8 +9,18 @@ const isDoctorLikeRole = (roles: string[] = []): boolean => {
 
 const isAdminRole = (roles: string[] = []): boolean => normalizeRoles(roles).includes('ADMIN');
 
+export const isSuperAdminRole = (roles: string[] = []): boolean => normalizeRoles(roles).includes('SUPER_ADMIN');
+
 export const canAccessPathForRoles = (path: string, roles: string[] = []): boolean => {
     const normalizedPath = path === '' ? '/' : path;
+
+    if (normalizedPath === '/platform-admin') {
+        return isSuperAdminRole(roles);
+    }
+
+    if (isSuperAdminRole(roles) && !isAdminRole(roles)) {
+        return false;
+    }
 
     if (isAdminRole(roles)) {
         return true;
@@ -20,7 +30,13 @@ export const canAccessPathForRoles = (path: string, roles: string[] = []): boole
         return normalizedPath === '/entry-verify' || normalizedPath === '/view-observations';
     }
 
-    if (normalizedPath === '/' || normalizedPath === '/lab-management' || normalizedPath === '/user-management') {
+    if (
+        normalizedPath === '/' ||
+        normalizedPath === '/lab-management' ||
+        normalizedPath === '/user-management' ||
+        normalizedPath === '/master-settings' ||
+        normalizedPath === '/subscription'
+    ) {
         return false;
     }
 
@@ -28,6 +44,10 @@ export const canAccessPathForRoles = (path: string, roles: string[] = []): boole
 };
 
 export const getDefaultPathForRoles = (roles: string[] = []): string => {
+    if (isSuperAdminRole(roles) && !isAdminRole(roles)) {
+        return '/platform-admin';
+    }
+
     if (isAdminRole(roles)) {
         return '/';
     }

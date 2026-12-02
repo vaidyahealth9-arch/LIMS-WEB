@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { WorkflowStepper } from '../components/WorkflowStepper';
+import DataTable, { DataTableColumn } from '../components/common/DataTable';
+import { ChevronDown, ChevronUp } from 'lucide-react';
 import type { ServiceRequest, GroupedAnalyte, ResultEntry } from '../types';
 import { searchServiceRequests, createObservationForServiceRequest, getServiceRequestAnalytes, getObservationsForServiceRequest, updateObservation, getEncounterById, updateEncounterWorkflowStatus, sendObservationsForVerification, approveObservations } from '../services/api';
 
@@ -87,6 +89,27 @@ const TestEntry: React.FC = () => {
     const [sortBy, setSortBy] = useState('date');
     const [sortDir, setSortDir] = useState('DESC');
     const pageSize = 10;
+    const [collapsedTestGroups, setCollapsedTestGroups] = useState<Record<string, boolean>>({});
+    const [isRequestHeaderCollapsed, setIsRequestHeaderCollapsed] = useState(false);
+
+    const toggleTestGroup = (testId: string | number) => {
+        setCollapsedTestGroups(prev => ({
+            ...prev,
+            [String(testId)]: !prev[String(testId)]
+        }));
+    };
+
+    const expandAllTestGroups = () => {
+        setCollapsedTestGroups({});
+    };
+
+    const collapseAllTestGroups = () => {
+        const collapsed: Record<string, boolean> = {};
+        analytes.forEach(group => {
+            collapsed[String(group.testId)] = true;
+        });
+        setCollapsedTestGroups(collapsed);
+    };
 
     const roles = useMemo(() => {
         const token = localStorage.getItem('token');
@@ -424,10 +447,11 @@ const TestEntry: React.FC = () => {
                 </div>
 
                 {selectedRequest && (
-                    <div className="mt-4 bg-white/10 rounded-lg p-2 backdrop-blur-sm border border-white/20">
+                    <div className="mt-4 bg-white rounded-xl p-3 sm:p-4 shadow-sm border border-cyan-100">
                         <WorkflowStepper
                             status={(selectedRequest as any).encounterStatus || 'IN_PROGRESS'}
                             hasTests={true}
+                            theme="light"
                         />
                     </div>
                 )}
@@ -546,89 +570,124 @@ const TestEntry: React.FC = () => {
                 </div>
 
                 {/* Service Requests Table */}
-                <div className="overflow-x-auto bg-white rounded-lg border border-gray-200">
-                    {isLoading ? (
-                        <div className="flex items-center justify-center py-12">
-                            <svg className="animate-spin h-8 w-8 text-cyan-600" viewBox="0 0 24 24">
-                                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
-                                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
-                            </svg>
-                            <span className="ml-3 text-gray-600">Loading requests...</span>
-                        </div>
-                    ) : serviceRequests.length === 0 ? (
+                <DataTable
+                    columns={[
+                        {
+                            key: 'orderId',
+                            header: 'Order ID',
+                            cellClassName: 'text-sm font-medium text-gray-900',
+                            filterValue: (req) => req.localOrderValue,
+                            render: (req) => req.localOrderValue,
+                        },
+                        {
+                            key: 'patientId',
+                            header: 'Patient ID',
+                            cellClassName: 'text-sm font-medium text-cyan-600',
+                            filterValue: (req) => req.patientMrn,
+                            render: (req) => req.patientMrn,
+                        },
+                        {
+                            key: 'patientName',
+                            header: 'Patient Name',
+                            cellClassName: 'text-sm text-gray-700 font-medium',
+                            filterValue: (req) => req.patientName,
+                            render: (req) => req.patientName,
+                        },
+                        {
+                            key: 'tests',
+                            header: 'Tests',
+                            cellClassName: 'text-sm text-gray-600',
+                            filterValue: (req) => req.requestedTests.map((t) => t.testName),
+                            sortValue: (req) => req.requestedTests.map((t) => t.testName).join(', '),
+                            render: (req) => req.requestedTests.map((t) => t.testName).join(', '),
+                        },
+                        {
+                            key: 'date',
+                            header: 'Date',
+                            cellClassName: 'text-sm text-gray-600',
+                            filterValue: (req) => new Date(req.orderDate).toLocaleDateString(),
+                            sortValue: (req) => new Date(req.orderDate).getTime(),
+                            render: (req) => new Date(req.orderDate).toLocaleDateString(),
+                        },
+                        {
+                            key: 'actions',
+                            header: 'Actions',
+                            filterable: false,
+                            sortable: false,
+                            render: (req) => {
+                                const encounterStatus = (req as any).encounterStatus as string | undefined;
+                                const isLocallyUnlocked = isLocallyUnlockedEncounter((req as any).encounterId);
+                                const canProcess = isLocallyUnlocked
+                                    ? true
+                                    : hasKnownEncounterStatus(encounterStatus)
+                                        ? isEncounterUnlockedForProcessing(encounterStatus)
+                                        : true;
+
+                                return (
+                                    <>
+                                        {selectedRequest?.id === req.id && (
+                                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-cyan-100 text-cyan-800">
+                                                ✓ Selected
+                                            </span>
+                                        )}
+                                        <button
+                                            onClick={(e) => {
+                                                e.preventDefault();
+                                                e.stopPropagation();
+                                                handleViewObservations(req);
+                                            }}
+                                            className={`${selectedRequest?.id === req.id ? 'ml-2' : ''} px-3 py-1.5 text-xs font-semibold text-white rounded-md shadow-sm hover:shadow-md transition-all active:scale-95 ${canProcess ? 'bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700' : 'bg-gradient-to-r from-slate-400 to-slate-500 hover:from-slate-500 hover:to-slate-600'}`}
+                                        >
+                                            {isDoctorReviewRole
+                                                ? 'Review & Approve'
+                                                : (req.status === 'ACTIVE' || req.status === 'PENDING')
+                                                    ? 'Enter / Verify'
+                                                    : 'View Observations'}
+                                        </button>
+                                        {!canProcess && (
+                                            <span className="ml-2 inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-100 text-amber-800" title="Complete billing/payment and click Start Progress in encounters to unlock processing">
+                                                Start Progress required
+                                            </span>
+                                        )}
+                                    </>
+                                );
+                            },
+                        },
+                    ] as DataTableColumn<ServiceRequest>[]}
+                    rows={serviceRequests}
+                    rowKey={(req) => String(req.id)}
+                    isLoading={isLoading}
+                    loadingText="Loading requests..."
+                    onRowClick={handleSelectRequest}
+                    rowClassName={(req) => {
+                        const encounterStatus = (req as any).encounterStatus as string | undefined;
+                        const isLocallyUnlocked = isLocallyUnlockedEncounter((req as any).encounterId);
+                        const canProcess = isLocallyUnlocked
+                            ? true
+                            : hasKnownEncounterStatus(encounterStatus)
+                                ? isEncounterUnlockedForProcessing(encounterStatus)
+                                : true;
+                        return `${selectedRequest?.id === req.id ? 'bg-cyan-100' : ''} ${canProcess ? 'cursor-pointer' : 'cursor-not-allowed'}`;
+                    }}
+                    rowTitle={(req) => {
+                        const encounterStatus = (req as any).encounterStatus as string | undefined;
+                        const isLocallyUnlocked = isLocallyUnlockedEncounter((req as any).encounterId);
+                        const canProcess = isLocallyUnlocked
+                            ? true
+                            : hasKnownEncounterStatus(encounterStatus)
+                                ? isEncounterUnlockedForProcessing(encounterStatus)
+                                : true;
+                        return canProcess ? 'Tap to select this request for entry' : 'Start progress after billing/payment to enable test entry.';
+                    }}
+                    emptyState={
                         <div className="text-center py-12 text-gray-500">
                             <svg className="mx-auto h-12 w-12 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
                             </svg>
                             <p className="mt-2">No service requests found</p>
                         </div>
-                    ) : (
-                        <table className="min-w-full divide-y divide-gray-200">
-                            <thead className="bg-gradient-to-r from-cyan-50 to-teal-50">
-                                <tr>
-                                    <th className="px-4 py-3 text-left text-xs font-semibold text-gray-700 uppercase">Order ID</th>
-                                    <th className="px-4 py-3 text-left text-xs font-semibold text-gray-700 uppercase">Patient ID</th>
-                                    <th className="px-4 py-3 text-left text-xs font-semibold text-gray-700 uppercase">Patient Name</th>
-                                    <th className="px-4 py-3 text-left text-xs font-semibold text-gray-700 uppercase">Tests</th>
-                                    <th className="px-4 py-3 text-left text-xs font-semibold text-gray-700 uppercase">Date</th>
-                                    <th className="px-4 py-3 text-left text-xs font-semibold text-gray-700 uppercase">Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody className="bg-white divide-y divide-gray-200">
-                                {serviceRequests.map((req) => {
-                                    const encounterStatus = (req as any).encounterStatus as string | undefined;
-                                    const isLocallyUnlocked = isLocallyUnlockedEncounter((req as any).encounterId);
-                                    const canProcess = isLocallyUnlocked
-                                        ? true
-                                        : hasKnownEncounterStatus(encounterStatus)
-                                            ? isEncounterUnlockedForProcessing(encounterStatus)
-                                            : true;
-
-                                    return (
-                                        <tr
-                                            key={req.id}
-                                            onClick={() => handleSelectRequest(req)}
-                                            className={`transition-colors ${selectedRequest?.id === req.id ? 'bg-cyan-100' : 'hover:bg-cyan-50'} ${canProcess ? 'cursor-pointer' : 'cursor-not-allowed'}`}
-                                            title={canProcess ? 'Tap to select this request for entry' : 'Start progress after billing/payment to enable test entry.'}
-                                        >
-                                            <td className="px-4 py-3 text-sm font-medium text-gray-900">{req.localOrderValue}</td>
-                                            <td className="px-4 py-3 text-sm font-medium text-cyan-600">{req.patientMrn}</td>
-                                            <td className="px-4 py-3 text-sm text-gray-700 font-medium">{req.patientName}</td>
-                                            <td className="px-4 py-3 text-sm text-gray-600">{req.requestedTests.map(t => t.testName).join(', ')}</td>
-                                            <td className="px-4 py-3 text-sm text-gray-600">{new Date(req.orderDate).toLocaleDateString()}</td>
-                                            <td className="px-4 py-3">
-                                                {selectedRequest?.id === req.id && (
-                                                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-cyan-100 text-cyan-800">
-                                                        ✓ Selected
-                                                    </span>
-                                                )}
-                                                <button
-                                                    onClick={(e) => {
-                                                        e.preventDefault();
-                                                        e.stopPropagation();
-                                                        handleViewObservations(req);
-                                                    }}
-                                                    className={`${selectedRequest?.id === req.id ? 'ml-2' : ''} px-3 py-1.5 text-xs font-semibold text-white rounded-md shadow-sm hover:shadow-md transition-all active:scale-95 ${canProcess ? 'bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700' : 'bg-gradient-to-r from-slate-400 to-slate-500 hover:from-slate-500 hover:to-slate-600'}`}
-                                                >
-                                                    {isDoctorReviewRole
-                                                        ? 'Review & Approve'
-                                                        : (req.status === 'ACTIVE' || req.status === 'PENDING')
-                                                            ? 'Enter / Verify'
-                                                            : 'View Observations'}
-                                                </button>
-                                                {!canProcess && (
-                                                    <span className="ml-2 inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-100 text-amber-800" title="Complete billing/payment and click Start Progress in encounters to unlock processing">
-                                                        Start Progress required
-                                                    </span>
-                                                )}
-                                            </td>
-                                        </tr>
-                                    );
-                                })}
-                            </tbody>
-                        </table>
-                    )}
-                </div>
+                    }
+                />
 
                 {totalPages > 1 && (
                     <div className="flex justify-between items-center mt-6 px-4">
@@ -656,37 +715,101 @@ const TestEntry: React.FC = () => {
             {selectedRequest && (
                 <div className="bg-white p-6 rounded-xl shadow-lg border-l-4 border-green-600">
                     <div className="mb-6 pb-4 border-b border-gray-200">
-                        <h3 className="text-2xl font-bold text-gray-800 mb-2">
-                            Test Data Entry &amp; Verification
-                        </h3>
-                        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
-                            <div>
-                                <p className="text-xs text-gray-500 uppercase font-semibold">Patient</p>
-                                <p className="text-gray-800 font-medium">{selectedRequest.patientName}</p>
+                        <div className="flex items-center justify-between flex-wrap gap-2 mb-2">
+                            <h3 className="text-2xl font-bold text-gray-800">
+                                Test Data Entry &amp; Verification
+                            </h3>
+                            <button
+                                type="button"
+                                onClick={() => setIsRequestHeaderCollapsed(!isRequestHeaderCollapsed)}
+                                className="text-xs font-semibold text-cyan-700 hover:text-cyan-900 flex items-center gap-1 bg-gray-50 hover:bg-gray-100 px-3 py-1.5 rounded-lg border border-gray-200 transition-colors cursor-pointer"
+                            >
+                                <span>{isRequestHeaderCollapsed ? 'Show Demographics' : 'Hide Demographics'}</span>
+                                {isRequestHeaderCollapsed ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronUp className="w-3.5 h-3.5" />}
+                            </button>
+                        </div>
+                        {!isRequestHeaderCollapsed && (
+                            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm mt-3 pt-3 border-t border-gray-100">
+                                <div>
+                                    <p className="text-xs text-gray-500 uppercase font-semibold">Patient</p>
+                                    <p className="text-gray-800 font-bold">{selectedRequest.patientName}</p>
+                                </div>
+                                <div>
+                                    <p className="text-xs text-gray-500 uppercase font-semibold">MRN</p>
+                                    <p className="text-gray-800 font-mono font-medium">{selectedRequest.patientMrn}</p>
+                                </div>
+                                <div>
+                                    <p className="text-xs text-gray-500 uppercase font-semibold">Order ID</p>
+                                    <p className="text-gray-800 font-mono font-medium tabular-nums">{selectedRequest.localOrderValue}</p>
+                                </div>
+                                <div>
+                                    <p className="text-xs text-gray-500 uppercase font-semibold">Status</p>
+                                    <p className="text-gray-800 font-semibold">{selectedRequest.status}</p>
+                                </div>
                             </div>
-                            <div>
-                                <p className="text-xs text-gray-500 uppercase font-semibold">MRN</p>
-                                <p className="text-gray-800 font-mono font-medium">{selectedRequest.patientMrn}</p>
-                            </div>
-                            <div>
-                                <p className="text-xs text-gray-500 uppercase font-semibold">Order ID</p>
-                                <p className="text-gray-800 font-mono font-medium">{selectedRequest.localOrderValue}</p>
-                            </div>
-                            <div>
-                                <p className="text-xs text-gray-500 uppercase font-semibold">Status</p>
-                                <p className="text-gray-800 font-medium">{selectedRequest.status}</p>
-                            </div>
+                        )}
+                    </div>
+
+                    {/* Test Panels Toolbar */}
+                    <div className="flex items-center justify-between flex-wrap gap-3 pb-3 mb-4 border-b border-gray-200">
+                        <div className="flex items-center gap-2">
+                            <h4 className="text-base font-bold text-gray-800">Ordered Tests</h4>
+                            <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-cyan-100 text-cyan-800 border border-cyan-200">
+                                {analytes.length} {analytes.length === 1 ? 'Panel' : 'Panels'}
+                            </span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                            <button
+                                type="button"
+                                onClick={expandAllTestGroups}
+                                className="px-2.5 py-1 text-xs font-semibold text-cyan-700 bg-cyan-50 hover:bg-cyan-100 rounded-md border border-cyan-200 transition-colors cursor-pointer"
+                            >
+                                Expand All
+                            </button>
+                            <button
+                                type="button"
+                                onClick={collapseAllTestGroups}
+                                className="px-2.5 py-1 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-md border border-slate-300 transition-colors cursor-pointer"
+                            >
+                                Collapse All
+                            </button>
                         </div>
                     </div>
-                    {analytes.map(group => (
-                        <div key={group.testId} className="overflow-x-auto mb-6 border border-gray-200 rounded-lg">
-                            <div className="bg-gradient-to-r from-cyan-50 to-teal-50 px-4 py-3 border-b border-gray-200">
-                                <h4 className="text-lg font-bold text-cyan-900 flex items-center gap-2">
-                                    <span className="w-1 h-6 bg-cyan-600 rounded-full"></span>
-                                    {group.testName}
-                                </h4>
-                            </div>
-                            <table className="min-w-full divide-y divide-gray-200">
+                    {analytes.map(group => {
+                        const isCollapsed = Boolean(collapsedTestGroups[String(group.testId)]);
+                        const filledCount = group.analytes.filter(a => Boolean(results[a.analyteId]?.observedValue)).length;
+
+                        return (
+                            <div key={group.testId} className="mb-5 border border-gray-200 rounded-xl overflow-hidden shadow-xs bg-white">
+                                <div
+                                    onClick={() => toggleTestGroup(group.testId)}
+                                    className="bg-gradient-to-r from-cyan-50 via-teal-50/50 to-white px-4 py-3 border-b border-gray-200 flex items-center justify-between hover:bg-cyan-100/50 transition-colors cursor-pointer select-none"
+                                >
+                                    <div className="flex items-center gap-3">
+                                        <span className="w-1.5 h-6 bg-cyan-600 rounded-full"></span>
+                                        <h4 className="text-base font-bold text-cyan-950">
+                                            {group.testName}
+                                        </h4>
+                                        <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-white border border-cyan-200 text-cyan-800 font-mono tabular-nums">
+                                            {filledCount}/{group.analytes.length} Entered
+                                        </span>
+                                    </div>
+                                    <div className="flex items-center gap-2">
+                                        <span className="text-xs text-gray-500 font-medium">
+                                            {isCollapsed ? 'Expand' : 'Collapse'}
+                                        </span>
+                                        <button
+                                            type="button"
+                                            className="p-1 rounded-md text-gray-600"
+                                            aria-label={isCollapsed ? 'Expand' : 'Collapse'}
+                                        >
+                                            {isCollapsed ? <ChevronDown className="w-4 h-4" /> : <ChevronUp className="w-4 h-4" />}
+                                        </button>
+                                    </div>
+                                </div>
+                                {!isCollapsed && (
+                                    <div className="overflow-x-auto">
+                                        <table className="min-w-full divide-y divide-gray-200">
                                 <thead className="bg-gray-50">
                                     <tr>
                                         <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Analyte</th>
@@ -746,9 +869,12 @@ const TestEntry: React.FC = () => {
                                         );
                                     })}
                                 </tbody>
-                            </table>
-                        </div>
-                    ))}
+                                        </table>
+                                    </div>
+                                )}
+                            </div>
+                        );
+                    })}
                     <div className="mt-8 bg-gray-50 border-t border-gray-200 p-6 rounded-b-lg flex justify-between items-center">
                         <button
                             onClick={() => {

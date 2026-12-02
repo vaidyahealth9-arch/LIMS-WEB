@@ -15,9 +15,11 @@ const PatientRegistration = lazy(() => import('./pages/PatientRegistration'));
 const PatientList = lazy(() => import('./pages/PatientList').then((m) => ({ default: m.PatientList })));
 const BillList = lazy(() => import('./pages/BillList').then((m) => ({ default: m.BillList })));
 const TestEntry = lazy(() => import('./pages/TestEntry'));
-const LabManagement = lazy(() => import('./pages/LabManagement'));
-const UserManagement = lazy(() => import('./pages/UserManagement'));
+const MasterSettings = lazy(() => import('./pages/MasterSettings'));
 const Subscription = lazy(() => import('./pages/Subscription'));
+const PlatformAdmin = lazy(() => import('./pages/PlatformAdmin'));
+// Collection Centre / Transit Manifests feature deferred from this release
+// const TransitManifests = lazy(() => import('./pages/TransitManifests'));
 
 const Encounter = lazy(() => import('./pages/Encounter'));
 const CreateTests = lazy(() => import('./pages/CreateTests'));
@@ -45,22 +47,31 @@ const MainLayout = () => {
     const roles = Array.isArray(user?.roles) ? user.roles : [];
     const defaultPath = getDefaultPathForRoles(roles);
     return (
-        <div className="flex h-screen bg-gray-50 text-gray-800">
+        <div className="flex h-screen bg-slate-50 text-slate-800 overflow-hidden font-sans">
             <Sidebar />
-            <div className="flex-1 flex flex-col overflow-hidden">
+            <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
                 <Header user={user} handleLogout={logout} />
-                <main className="flex-1 overflow-x-hidden overflow-y-auto bg-gray-100 p-6">
+                <main className="flex-1 overflow-x-hidden overflow-y-auto bg-slate-100 p-4 sm:p-6 w-full max-w-full">
                     <Suspense fallback={<RouteFallback />}>
                         <Routes>
                             <Route path="/" element={<GuardedRoute path="/" element={<Dashboard />} />} />
                             <Route path="/register-patient" element={<GuardedRoute path="/register-patient" element={<PatientRegistration />} />} />
                             <Route path="/patient-list" element={<GuardedRoute path="/patient-list" element={<PatientList />} />} />
                             <Route path="/billing" element={<GuardedRoute path="/billing" element={<BillList />} />} />
+                            {/* Collection Centre / Transit Manifests feature deferred from this release
+                            <Route path="/transit-manifests" element={<GuardedRoute path="/transit-manifests" element={<TransitManifests />} />} />
+                            */}
+                            <Route path="/master-settings" element={<GuardedRoute path="/master-settings" element={<MasterSettings />} />} />
+                            
+                            {/* Standalone Dedicated Subscription Route */}
                             <Route path="/subscription" element={<GuardedRoute path="/subscription" element={<Subscription />} />} />
-                            <Route path="/entry-verify" element={<GuardedRoute path="/entry-verify" element={<TestEntry />} />} />
-                            <Route path="/lab-management" element={<GuardedRoute path="/lab-management" element={<LabManagement />} />} />
-                            <Route path="/user-management" element={<GuardedRoute path="/user-management" element={<UserManagement />} />} />
+                            <Route path="/platform-admin" element={<GuardedRoute path="/platform-admin" element={<PlatformAdmin />} />} />
 
+                            {/* Legacy Deep-Link Redirects into Unified Master Settings Tabs */}
+                            <Route path="/lab-management" element={<Navigate to="/master-settings?tab=branding" replace />} />
+                            <Route path="/user-management" element={<Navigate to="/master-settings?tab=users" replace />} />
+
+                            <Route path="/entry-verify" element={<GuardedRoute path="/entry-verify" element={<TestEntry />} />} />
                             <Route path="/encounter" element={<GuardedRoute path="/encounter" element={<Encounter />} />} />
                             <Route path="/create-tests" element={<GuardedRoute path="/create-tests" element={<CreateTests />} />} />
                             <Route path="/view-observations" element={<GuardedRoute path="/view-observations" element={<ViewObservations />} />} />
@@ -71,8 +82,8 @@ const MainLayout = () => {
                 </main>
             </div>
         </div>
-    )
-}
+    );
+};
 
 const App: React.FC = () => {
     return (

@@ -13,7 +13,6 @@ const AnalyteFormModal: React.FC<AnalyteFormModalProps> = ({ isOpen, onClose, on
     const [formState, setFormState] = useState({
         analyteId: '',
         name: '',
-        price: '',
         code: '',
         bioReference: '',
     });
@@ -23,7 +22,6 @@ const AnalyteFormModal: React.FC<AnalyteFormModalProps> = ({ isOpen, onClose, on
             setFormState({
                 analyteId: analyte.id.toString(),
                 name: analyte.name,
-                price: analyte.price ? analyte.price.toString() : '',
                 code: analyte.code,
                 bioReference: analyte.bioReference,
             });
@@ -31,8 +29,7 @@ const AnalyteFormModal: React.FC<AnalyteFormModalProps> = ({ isOpen, onClose, on
             setFormState({
                 analyteId: '',
                 name: '',
-                price: '',
-                code: '',
+                        code: '',
                 bioReference: '',
             });
         }
@@ -47,9 +44,7 @@ const AnalyteFormModal: React.FC<AnalyteFormModalProps> = ({ isOpen, onClose, on
         e.preventDefault();
         onSave({
             analyteId: formState.analyteId ? parseInt(formState.analyteId) : undefined,
-            name: formState.name,
-            price: formState.price ? parseFloat(formState.price) : null,
-            code: formState.code,
+            name: formState.name.trim(),
             bioReference: formState.bioReference,
         });
     };
@@ -94,29 +89,15 @@ const AnalyteFormModal: React.FC<AnalyteFormModalProps> = ({ isOpen, onClose, on
                         />
                     </div>
                     <div>
-                        <label htmlFor="code" className="block text-sm font-medium text-gray-700">Code</label>
+                        <label htmlFor="code" className="block text-sm font-medium text-gray-700">Code (System Generated)</label>
                         <input
                             type="text"
                             name="code"
                             id="code"
-                            value={formState.code}
-                            onChange={handleInputChange}
-                            required
-                            className={inputClass}
-                            placeholder="e.g., GLU"
-                        />
-                    </div>
-                    <div>
-                        <label htmlFor="price" className="block text-sm font-medium text-gray-700">Price</label>
-                        <input
-                            type="number"
-                            step="0.01"
-                            name="price"
-                            id="price"
-                            value={formState.price}
-                            onChange={handleInputChange}
-                            className={inputClass}
-                            placeholder="Optional"
+                            value={analyte ? formState.code : 'Auto-generated (e.g. ANL-XXXX-001)'}
+                            readOnly
+                            disabled
+                            className={`${inputClass} bg-gray-100 text-gray-500 cursor-not-allowed`}
                         />
                     </div>
                     <div>

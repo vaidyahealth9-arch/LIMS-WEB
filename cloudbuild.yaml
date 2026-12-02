@@ -32,6 +32,9 @@ steps:
       - '--service-account'
       - '${_RUNTIME_SA}'
       - '--port=8080'
+      - '--memory=${_MEMORY}'
+      - '--cpu=${_CPU}'
+      - '--min-instances=${_MIN_INSTANCES}'
       - '--set-env-vars=LIMS_API_UPSTREAM=${_LIMS_API_UPSTREAM}'
 
 images:
@@ -46,4 +49,7 @@ substitutions:
   _SERVICE_NAME: 'lims-web'
   _DOCKERFILE: 'Dockerfile'
   _RUNTIME_SA: '331736313956-compute@developer.gserviceaccount.com'
+  _MEMORY: '512Mi'
+  _CPU: '1'
+  _MIN_INSTANCES: '1'
   _LIMS_API_UPSTREAM: 'https://lims-backend-gn255bmgma-el.a.run.app'

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { addUser, getAllOrganizations, getUsersByOrganization, toggleUserActiveStatus, updateUser, deleteUser } from '../services/api';
 import { Organization, User, UserCreateRequest, UserRole, UserUpdateRequest } from '../types';
+import DataTable, { DataTableColumn } from '../components/common/DataTable';
 
 const backendRoleToUiRole: Record<string, UserRole> = {
     ADMIN: UserRole.Admin,
@@ -441,80 +442,113 @@ const UserManagement: React.FC = () => {
                 </div>
             </div>
 
-            <div className="bg-white rounded-xl shadow-md overflow-hidden">
-                <div className="overflow-x-auto">
-                    <table className="min-w-full divide-y divide-gray-200">
-                        <thead className="bg-gradient-to-r from-cyan-50 to-teal-50">
-                            <tr>
-                                <th className="px-6 py-4 text-left text-xs font-bold text-cyan-700 uppercase tracking-wider">S. No.</th>
-                                <th className="px-6 py-4 text-left text-xs font-bold text-cyan-700 uppercase tracking-wider">Name</th>
-                                <th className="px-6 py-4 text-left text-xs font-bold text-cyan-700 uppercase tracking-wider">Gender</th>
-                                <th className="px-6 py-4 text-left text-xs font-bold text-cyan-700 uppercase tracking-wider">Role</th>
-                                <th className="px-6 py-4 text-left text-xs font-bold text-cyan-700 uppercase tracking-wider">Username</th>
-                                <th className="px-6 py-4 text-center text-xs font-bold text-cyan-700 uppercase tracking-wider">Login Access</th>
-                                <th className="px-6 py-4 text-center text-xs font-bold text-cyan-700 uppercase tracking-wider">Action</th>
-                            </tr>
-                        </thead>
-                        <tbody className="bg-white divide-y divide-gray-200">
-                            {isLoading ? (
-                                <tr>
-                                    <td colSpan={7} className="px-6 py-12 text-center text-gray-500">Loading users...</td>
-                                </tr>
-                            ) : filteredUsers.length === 0 ? (
-                                <tr>
-                                    <td colSpan={7} className="px-6 py-12 text-center text-gray-500">No users found</td>
-                                </tr>
-                            ) : (
-                                filteredUsers.map((user, index) => {
-                                    const fullName = `${user.practitionerFirstName || ''} ${user.practitionerLastName || ''}`.trim() || user.username;
-                                    const uiRole = backendRoleToUiRole[user.roles?.[0]] || UserRole.Technician;
-
-                                    return (
-                                        <tr key={user.id} className="hover:bg-cyan-50 transition-all duration-200">
-                                            <td className="px-6 py-4 whitespace-nowrap text-gray-700 font-medium">{index + 1}</td>
-                                            <td className="px-6 py-4 whitespace-nowrap">
-                                                <div className="font-medium text-gray-900">{fullName}</div>
-                                            </td>
-                                            <td className="px-6 py-4 whitespace-nowrap text-gray-600">{user.practitionerGender || '-'}</td>
-                                            <td className="px-6 py-4 whitespace-nowrap"><RoleBadge role={uiRole} /></td>
-                                            <td className="px-6 py-4 whitespace-nowrap text-gray-600">{user.username}</td>
-                                            <td className="px-6 py-4 whitespace-nowrap text-center">
-                                                <label className={`relative inline-flex items-center ${user.roles?.[0] === 'ADMIN' ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}>
-                                                    <input
-                                                        type="checkbox"
-                                                        checked={user.isActive}
-                                                        disabled={user.roles?.[0] === 'ADMIN'}
-                                                        onChange={(e) => handleToggleActive(user.id, e.target.checked)}
-                                                        className="sr-only peer"
-                                                    />
-                                                    <div className="w-11 h-6 bg-gray-200 rounded-full peer peer-focus:ring-4 peer-focus:ring-cyan-300 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-cyan-600"></div>
-                                                </label>
-                                            </td>
-                                            <td className="px-6 py-4 whitespace-nowrap text-center">
-                                                <div className="flex items-center justify-center gap-2">
-                                                    <button
-                                                        onClick={() => openEditModal(user)}
-                                                        className="px-4 py-2 bg-gradient-to-r from-cyan-600 to-teal-600 text-white font-semibold rounded-lg hover:from-cyan-700 hover:to-teal-700 transition-all duration-200 shadow-md hover:shadow-lg"
-                                                    >
-                                                        Edit
-                                                    </button>
-                                                    <button
-                                                        onClick={() => openDeleteConfirmModal(user)}
-                                                        disabled={user.roles?.[0] === 'ADMIN'}
-                                                        className={`px-4 py-2 bg-red-600 text-white font-semibold rounded-lg hover:bg-red-700 transition-all duration-200 shadow-md hover:shadow-lg ${user.roles?.[0] === 'ADMIN' ? 'opacity-40 cursor-not-allowed' : ''}`}
-                                                    >
-                                                        Delete
-                                                    </button>
-                                                </div>
-                                            </td>
-                                        </tr>
-                                    );
-                                })
-                            )}
-                        </tbody>
-                    </table>
-                </div>
-            </div>
+            <DataTable
+                className="rounded-xl shadow-md border-0"
+                columns={[
+                    {
+                        key: 'sno',
+                        header: 'S. No.',
+                        headerClassName: 'px-6 py-4 text-cyan-700 font-bold',
+                        cellClassName: 'px-6 py-4 whitespace-nowrap text-gray-700 font-medium',
+                        filterable: false,
+                        sortable: false,
+                        render: (_user, index) => index + 1,
+                    },
+                    {
+                        key: 'name',
+                        header: 'Name',
+                        headerClassName: 'px-6 py-4 text-cyan-700 font-bold',
+                        cellClassName: 'px-6 py-4 whitespace-nowrap',
+                        filterValue: (user) =>
+                            `${user.practitionerFirstName || ''} ${user.practitionerLastName || ''}`.trim() || user.username,
+                        render: (user) => {
+                            const fullName =
+                                `${user.practitionerFirstName || ''} ${user.practitionerLastName || ''}`.trim() ||
+                                user.username;
+                            return <div className="font-medium text-gray-900">{fullName}</div>;
+                        },
+                    },
+                    {
+                        key: 'gender',
+                        header: 'Gender',
+                        headerClassName: 'px-6 py-4 text-cyan-700 font-bold',
+                        cellClassName: 'px-6 py-4 whitespace-nowrap text-gray-600',
+                        filterValue: (user) => user.practitionerGender || '-',
+                        render: (user) => user.practitionerGender || '-',
+                    },
+                    {
+                        key: 'role',
+                        header: 'Role',
+                        headerClassName: 'px-6 py-4 text-cyan-700 font-bold',
+                        cellClassName: 'px-6 py-4 whitespace-nowrap',
+                        filterValue: (user) => backendRoleToUiRole[user.roles?.[0]] || UserRole.Technician,
+                        render: (user) => {
+                            const uiRole = backendRoleToUiRole[user.roles?.[0]] || UserRole.Technician;
+                            return <RoleBadge role={uiRole} />;
+                        },
+                    },
+                    {
+                        key: 'username',
+                        header: 'Username',
+                        headerClassName: 'px-6 py-4 text-cyan-700 font-bold',
+                        cellClassName: 'px-6 py-4 whitespace-nowrap text-gray-600',
+                        filterValue: (user) => user.username,
+                        render: (user) => user.username,
+                    },
+                    {
+                        key: 'loginAccess',
+                        header: 'Login Access',
+                        align: 'center',
+                        headerClassName: 'px-6 py-4 text-cyan-700 font-bold',
+                        cellClassName: 'px-6 py-4 whitespace-nowrap',
+                        filterValue: (user) => (user.isActive ? 'Active' : 'Inactive'),
+                        render: (user) => (
+                            <label className={`relative inline-flex items-center ${user.roles?.[0] === 'ADMIN' ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}>
+                                <input
+                                    type="checkbox"
+                                    checked={user.isActive}
+                                    disabled={user.roles?.[0] === 'ADMIN'}
+                                    onChange={(e) => handleToggleActive(user.id, e.target.checked)}
+                                    className="sr-only peer"
+                                />
+                                <div className="w-11 h-6 bg-gray-200 rounded-full peer peer-focus:ring-4 peer-focus:ring-cyan-300 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-cyan-600"></div>
+                            </label>
+                        ),
+                    },
+                    {
+                        key: 'action',
+                        header: 'Action',
+                        align: 'center',
+                        headerClassName: 'px-6 py-4 text-cyan-700 font-bold',
+                        cellClassName: 'px-6 py-4 whitespace-nowrap',
+                        filterable: false,
+                        sortable: false,
+                        render: (user) => (
+                            <div className="flex items-center justify-center gap-2">
+                                <button
+                                    onClick={() => openEditModal(user)}
+                                    className="px-4 py-2 bg-gradient-to-r from-cyan-600 to-teal-600 text-white font-semibold rounded-lg hover:from-cyan-700 hover:to-teal-700 transition-all duration-200 shadow-md hover:shadow-lg"
+                                >
+                                    Edit
+                                </button>
+                                <button
+                                    onClick={() => openDeleteConfirmModal(user)}
+                                    disabled={user.roles?.[0] === 'ADMIN'}
+                                    className={`px-4 py-2 bg-red-600 text-white font-semibold rounded-lg hover:bg-red-700 transition-all duration-200 shadow-md hover:shadow-lg ${user.roles?.[0] === 'ADMIN' ? 'opacity-40 cursor-not-allowed' : ''}`}
+                                >
+                                    Delete
+                                </button>
+                            </div>
+                        ),
+                    },
+                ] as DataTableColumn<User>[]}
+                rows={filteredUsers}
+                rowKey={(user) => String(user.id)}
+                isLoading={isLoading}
+                loadingText="Loading users..."
+                emptyTitle="No users found"
+                emptySubtitle=""
+            />
 
             {isModalOpen && (
                 <div className="fixed inset-0 bg-black bg-opacity-50 flex justify-center items-center z-50 p-4">

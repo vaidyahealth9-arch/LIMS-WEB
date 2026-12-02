@@ -64,7 +64,7 @@ const InterpretationRuleModal: React.FC<InterpretationRuleModalProps> = ({ test,
     };
 
     return (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex justify-center items-center">
+        <div className="fixed inset-0 z-[9000] bg-black bg-opacity-50 flex justify-center items-center">
             <div className="bg-white p-6 rounded-lg shadow-xl w-full max-w-4xl">
                 <h2 className="text-xl font-bold mb-4">Manage Interpretation Rules for {test.testName}</h2>
                 {isLoading && <p>Loading rules...</p>}

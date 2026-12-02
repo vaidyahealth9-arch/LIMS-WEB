@@ -1,9 +1,14 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { getEnabledTestsForLab, createServiceRequest, getEncounterById, getServiceRequestById, getSpecimensByServiceRequest, updateServiceRequest, syncBill } from '../services/api';
-import type { OrganizationTest, Encounter } from '../types';
+import type { OrganizationTest, Encounter, TestPackage } from '../types';
+import { getPackages } from '../services/api';
+import BarcodeStickerModal from '../components/BarcodeStickerModal';
+import { Layers, Printer, Tag } from 'lucide-react';
 import { useNotifications } from '../services/NotificationContext';
 import { WorkflowStepper } from '../components/WorkflowStepper';
+import { UnifiedPrintModal } from '../components/actions';
+import { HealthPackageSelector, type SelectedTestEntry } from '../components/HealthPackageSelector';
 
 const CreateTests: React.FC = () => {
     const navigate = useNavigate();
@@ -12,7 +17,7 @@ const CreateTests: React.FC = () => {
     const { addNotification } = useNotifications();
 
     const [availableTests, setAvailableTests] = useState<OrganizationTest[]>([]);
-    const [selectedTests, setSelectedTests] = useState<Record<string, { numberOfSpecimens: number; specimenTypeId: number; testName: string; }>>({});
+    const [selectedTests, setSelectedTests] = useState<Record<string, SelectedTestEntry>>({});
     const [isLoading, setIsLoading] = useState(false);
     const [isSyncingBill, setIsSyncingBill] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
@@ -25,64 +30,89 @@ const CreateTests: React.FC = () => {
     const [isLoadingEncounter, setIsLoadingEncounter] = useState(false);
     const [hasPrefilledExistingTests, setHasPrefilledExistingTests] = useState(false);
     const [existingTestIds, setExistingTestIds] = useState<Set<number>>(new Set());
+    const [availablePackages, setAvailablePackages] = useState<TestPackage[]>([]);
+    const [isStickerModalOpen, setIsStickerModalOpen] = useState(false);
+    const [isBarcodeModalOpen, setIsBarcodeModalOpen] = useState(false);
+
+    const handleSelectPackage = (pkg: TestPackage) => {
+        if (isEncounterLockedForTestChanges) return;
+        if (!pkg.tests || pkg.tests.length === 0) {
+            addNotification({
+                type: 'warning',
+                title: 'Empty Package',
+                message: `"${pkg.packageName}" has no tests configured.`,
+                persist: false,
+            });
+            return;
+        }
+
+        const matchingAvailable = pkg.tests
+            .map((pt) => availableTests.find((t) => t.testId === pt.testId))
+            .filter((t): t is OrganizationTest => Boolean(t));
+
+        if (matchingAvailable.length === 0) {
+            addNotification({
+                type: 'warning',
+                title: 'No Enabled Tests',
+                message: `None of the tests in "${pkg.packageName}" are currently enabled for this lab.`,
+                persist: false,
+            });
+            return;
+        }
+
+        const isAlreadyActive = matchingAvailable.every(
+            (t) => selectedTests[String(t.testId)]?.packageId === pkg.id
+        );
+
+        const newSelected = { ...selectedTests };
+
+        if (isAlreadyActive) {
+            let removedCount = 0;
+            Object.entries(newSelected).forEach(([testId, entry]) => {
+                if (entry.packageId === pkg.id && !existingTestIds.has(parseInt(testId, 10))) {
+                    delete newSelected[testId];
+                    removedCount++;
+                }
+            });
+            setSelectedTests(newSelected);
+            addNotification({
+                type: 'info',
+                title: 'Package Deselected',
+                message: `Removed ${removedCount} test(s) from "${pkg.packageName}".`,
+                persist: false,
+            });
+            return;
+        }
+
+        let addedCount = 0;
+        matchingAvailable.forEach((orgTest) => {
+            const key = String(orgTest.testId);
+            if (!existingTestIds.has(orgTest.testId) && !newSelected[key]) {
+                newSelected[key] = {
+                    numberOfSpecimens: orgTest.defaultNumberOfSpecimens || 1,
+                    specimenTypeId: orgTest.specimenTypeId || 1,
+                    testName: orgTest.testName,
+                    packageId: pkg.id,
+                    packageName: pkg.packageName,
+                };
+                addedCount++;
+            }
+        });
+
+        setSelectedTests(newSelected);
+        addNotification({
+            type: 'success',
+            title: 'Package Selected',
+            message:
+                addedCount > 0
+                    ? `Added ${addedCount} test(s) from "${pkg.packageName}" (₹${pkg.price})`
+                    : `All tests from "${pkg.packageName}" are already selected.`,
+            persist: false,
+        });
+    };
 
     const handlePrint = () => {
-        const node = barcodeRef.current;
-        if (node) {
-            const printWindow = window.open('', '', 'height=600,width=800');
-            if (printWindow) {
-                const newDocument = printWindow.document;
-                newDocument.write('<html><head><title>Print Barcodes</title>');
-
-                // Copy styles
-                const links = document.getElementsByTagName('link');
-                for (let i = 0; i < links.length; i++) {
-                    newDocument.write(links[i].outerHTML);
-                }
-                const styles = document.getElementsByTagName('style');
-                for (let i = 0; i < styles.length; i++) {
-                    newDocument.write(styles[i].outerHTML);
-                }
-
-                newDocument.write('</head><body>');
-                newDocument.write(node.innerHTML);
-                newDocument.write('</body></html>');
-                newDocument.close();
-
-                const printWhenReady = () => {
-                    const images = Array.from(newDocument.images);
-                    if (images.length === 0) {
-                        printWindow.focus();
-                        printWindow.print();
-                        printWindow.close();
-                        return;
-                    }
-
-                    let loadedCount = 0;
-                    const tryPrint = () => {
-                        loadedCount += 1;
-                        if (loadedCount >= images.length) {
-                            printWindow.focus();
-                            printWindow.print();
-                            printWindow.close();
-                        }
-                    };
-
-                    images.forEach((image) => {
-                        if (image.complete) {
-                            tryPrint();
-                            return;
-                        }
-                        image.onload = tryPrint;
-                        image.onerror = tryPrint;
-                    });
-                };
-
-                printWindow.onload = () => {
-                    window.setTimeout(printWhenReady, 250);
-                };
-            }
-        }
+        setIsBarcodeModalOpen(true);
     };
 
     const handleSyncBill = async () => {
@@ -137,9 +167,19 @@ const CreateTests: React.FC = () => {
             if (orgId) {
                 try {
                     setIsLoadingTests(true);
-                    const tests = await getEnabledTestsForLab(orgId);
-                    console.log('Available tests loaded:', tests);
-                    setAvailableTests(tests);
+                    const [tests, pkgs] = await Promise.all([
+                        getEnabledTestsForLab(orgId),
+                        getPackages(orgId).catch(() => []),
+                    ]);
+                    const sortedTests = [...tests].sort((a, b) =>
+                        (a.test?.testName || '').localeCompare(b.test?.testName || '', undefined, { sensitivity: 'base' })
+                    );
+                    const sortedPkgs = [...pkgs].sort((a, b) =>
+                        (a.packageName || '').localeCompare(b.packageName || '', undefined, { sensitivity: 'base' })
+                    );
+                    console.log('Available tests loaded:', sortedTests);
+                    setAvailableTests(sortedTests);
+                    setAvailablePackages(sortedPkgs);
                 } catch (error) {
                     console.error('Failed to fetch tests:', error);
                     addNotification({
@@ -285,6 +325,7 @@ const CreateTests: React.FC = () => {
                 testId: parseInt(testId, 10),
                 specimenTypeId: selectedTests[testId]?.specimenTypeId,
                 numberOfSpecimens: selectedTests[testId]?.numberOfSpecimens,
+                packageId: (selectedTests[testId] as any)?.packageId,
             })),
         };
 
@@ -304,6 +345,7 @@ const CreateTests: React.FC = () => {
                         testId: parseInt(testId, 10),
                         specimenTypeId: selectedTests[testId]?.specimenTypeId,
                         numberOfSpecimens: selectedTests[testId]?.numberOfSpecimens,
+                        packageId: (selectedTests[testId] as any)?.packageId,
                     })),
                 };
                 result = await updateServiceRequest(String(activeServiceRequestId), updateData);
@@ -393,7 +435,7 @@ const CreateTests: React.FC = () => {
 
     if (!encounter || isLoadingEncounter) {
         return (
-            <div className="container mx-auto px-4 py-6">
+            <div className="w-full max-w-full space-y-6">
                 <div className="bg-white p-8 rounded-xl shadow-lg max-w-2xl mx-auto text-center">
                     {isLoadingEncounter ? (
                         <div className="mb-6">
@@ -469,29 +511,30 @@ const CreateTests: React.FC = () => {
     const isEncounterLockedForTestChanges = normalizedEncounterStatus === 'COMPLETED';
 
     return (
-        <div className="container mx-auto px-4 py-6">
+        <div className="w-full max-w-full space-y-6">
             {/* Header */}
-            <div className="mb-6 p-6 rounded-xl" style={{ background: 'linear-gradient(135deg, #0891b2 0%, #0e7490 100%)' }}>
+            <div className="mb-6 p-6 sm:p-7 rounded-2xl shadow-lg border border-cyan-500/30" style={{ background: 'linear-gradient(135deg, #0891b2 0%, #0e7490 100%)' }}>
                 <div className="flex items-center gap-3">
-                    <div className="w-12 h-12 bg-white/20 rounded-lg flex items-center justify-center backdrop-blur-sm">
+                    <div className="w-12 h-12 bg-white/20 rounded-xl flex items-center justify-center backdrop-blur-md border border-white/20">
                         <svg className="w-7 h-7 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
                         </svg>
                     </div>
                     <div>
-                        <h2 className="text-3xl font-bold text-white mb-1">Add Laboratory Tests</h2>
-                        <p className="text-cyan-100 text-sm">Select tests for {encounter.patientName}</p>
+                        <h2 className="text-3xl font-bold text-white mb-1 tracking-tight">Add Laboratory Tests</h2>
+                        <p className="text-cyan-100 text-sm font-medium">Select tests for {encounter.patientName}</p>
                     </div>
                 </div>
-                <div className="mt-4 bg-white/10 rounded-lg p-2 backdrop-blur-sm border border-white/20">
+                <div className="mt-5 bg-black/15 rounded-xl p-3 sm:p-4 backdrop-blur-md border border-white/20 shadow-inner">
                     <WorkflowStepper 
                         status={encounter.status} 
                         hasTests={Object.keys(selectedTests).length > 0 || existingTestIds.size > 0}
+                        theme="dark"
                     />
                 </div>
             </div>
 
-            <div className="bg-white p-8 rounded-xl shadow-lg max-w-6xl mx-auto">
+            <div className="bg-white p-6 sm:p-8 rounded-xl shadow-lg border border-gray-100 w-full">
                 {isEncounterLockedForTestChanges && (
                     <div className="mb-6 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-800">
                         This encounter is already approved/finalized. Test modifications are disabled.
@@ -521,6 +564,13 @@ const CreateTests: React.FC = () => {
                                 </div>
                                 
                                 <div className="flex flex-wrap justify-center gap-3">
+                                    <button
+                                        onClick={() => setIsStickerModalOpen(true)}
+                                        className="group px-5 py-2.5 bg-slate-900 text-white font-bold rounded-xl hover:bg-slate-800 transition-all duration-300 flex items-center gap-2.5 shadow-sm"
+                                    >
+                                        <Printer className="w-5 h-5 text-teal-400" />
+                                        Print 50x25mm Stickers
+                                    </button>
                                     <button
                                         onClick={handlePrint}
                                         className="group px-5 py-2.5 bg-white border-2 border-slate-200 text-slate-700 font-bold rounded-xl hover:border-emerald-500 hover:text-emerald-700 transition-all duration-300 flex items-center gap-2.5 shadow-sm"
@@ -638,7 +688,15 @@ const CreateTests: React.FC = () => {
 
                 {!showSuccess && (
                 <form onSubmit={handleSubmit}>
+                    <HealthPackageSelector
+                        packages={availablePackages}
+                        selectedTests={selectedTests}
+                        availableTests={availableTests}
+                        disabled={isEncounterLockedForTestChanges}
+                        onTogglePackage={handleSelectPackage}
+                    />
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+
                         {/* Available Tests Section */}
                         <div>
                             <div className="flex items-center gap-2 mb-3">
@@ -754,11 +812,17 @@ const CreateTests: React.FC = () => {
                                         return (
                                         <div key={testId} className={`flex items-center gap-4 p-3 rounded-lg shadow-sm border border-gray-200 ${isExisting ? 'bg-gray-50' : 'bg-white'}`}>
                                             <div className="flex-1">
-                                                <div className="flex items-center gap-2">
+                                                <div className="flex items-center flex-wrap gap-2">
                                                     <p className={`font-semibold ${isExisting ? 'text-gray-500' : 'text-gray-800'}`}>
                                                         {testInfo.testName}
                                                     </p>
                                                     {isExisting && <span className="text-[10px] px-2 py-0.5 bg-gray-200 text-gray-600 rounded">Existing Order</span>}
+                                                    {!isExisting && testInfo.packageName && (
+                                                        <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 bg-teal-50 text-teal-700 border border-teal-200 rounded-full">
+                                                            <Layers className="w-2.5 h-2.5" />
+                                                            {testInfo.packageName}
+                                                        </span>
+                                                    )}
                                                 </div>
                                             </div>
                                             <div className="flex items-center gap-2">
@@ -826,6 +890,31 @@ const CreateTests: React.FC = () => {
                 </form>
                 )}
             </div>
+            {/* Thermal Barcode Sticker Modal */}
+            <BarcodeStickerModal
+                isOpen={isStickerModalOpen}
+                onClose={() => setIsStickerModalOpen(false)}
+                items={generatedBarcodes.map((b) => ({
+                    barcode: b.barcode,
+                    patientName: encounter?.patientName || 'Patient',
+                    patientAgeGender: encounter?.patientAge && encounter?.patientGender ? `${encounter.patientAge} / ${encounter.patientGender}` : '',
+                    testNames: [b.testName],
+                }))}
+            />
+
+            {/* Unified Print Modal (Barcodes Preview) */}
+            <UnifiedPrintModal
+                isOpen={isBarcodeModalOpen}
+                onClose={() => setIsBarcodeModalOpen(false)}
+                printType="barcode"
+                barcodes={generatedBarcodes.map((b) => ({
+                    barcode: b.barcode,
+                    patientName: encounter?.patientName || 'Patient',
+                    mrn: encounter?.mrnId || encounter?.patientId || '',
+                    testName: b.testName,
+                    date: new Date().toLocaleDateString('en-IN'),
+                }))}
+            />
         </div>
     );
 };
