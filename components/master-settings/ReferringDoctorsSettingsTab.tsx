@@ -1,22 +1,19 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import type { ReferringDoctor } from '../../types';
-import { createReferringDoctor, updateReferringDoctor, deleteReferringDoctor } from '../../services/api';
+import { getReferringDoctors, createReferringDoctor, updateReferringDoctor, deleteReferringDoctor } from '../../services/api';
 import { useNotifications } from '../../services/NotificationContext';
 import DataTable, { DataTableColumn } from '../common/DataTable';
+import ReferringDoctorLedgerModal from './ReferringDoctorLedgerModal';
 import {
     Users,
     Plus,
     Search,
     Edit2,
     Trash2,
-    CheckCircle2,
     Receipt,
-    Phone,
-    Mail,
-    Building2,
-    Percent,
-    Award,
     IndianRupee,
+    Calendar,
+    FileSpreadsheet,
 } from 'lucide-react';
 
 interface ReferringDoctorsSettingsTabProps {
@@ -25,6 +22,33 @@ interface ReferringDoctorsSettingsTabProps {
     onRefresh: () => void;
 }
 
+type PeriodPreset = 'ALL' | 'THIS_MONTH' | 'LAST_MONTH' | 'LAST_30_DAYS' | 'CUSTOM';
+
+const toIsoDate = (d: Date) => d.toISOString().slice(0, 10);
+
+const formatINR = (value?: number) =>
+    `₹${Number(value || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+const computePresetDates = (preset: PeriodPreset): { from?: string; to?: string } => {
+    const now = new Date();
+    if (preset === 'ALL') return {};
+    if (preset === 'THIS_MONTH') {
+        const from = new Date(now.getFullYear(), now.getMonth(), 1);
+        return { from: toIsoDate(from), to: toIsoDate(now) };
+    }
+    if (preset === 'LAST_MONTH') {
+        const from = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+        const to = new Date(now.getFullYear(), now.getMonth(), 0);
+        return { from: toIsoDate(from), to: toIsoDate(to) };
+    }
+    if (preset === 'LAST_30_DAYS') {
+        const from = new Date(now);
+        from.setDate(now.getDate() - 30);
+        return { from: toIsoDate(from), to: toIsoDate(now) };
+    }
+    return {};
+};
+
 export const ReferringDoctorsSettingsTab: React.FC<ReferringDoctorsSettingsTabProps> = ({
     doctors = [],
     organizationId,
@@ -32,10 +56,54 @@ export const ReferringDoctorsSettingsTab: React.FC<ReferringDoctorsSettingsTabPr
 }) => {
     const { addNotification } = useNotifications();
     const [searchQuery, setSearchQuery] = useState('');
+    const [periodPreset, setPeriodPreset] = useState<PeriodPreset>('ALL');
+    const [customFrom, setCustomFrom] = useState('');
+    const [customTo, setCustomTo] = useState('');
+    const [scopedDoctors, setScopedDoctors] = useState<ReferringDoctor[]>(doctors);
+    const [isLoadingStats, setIsLoadingStats] = useState(false);
+    const [ledgerDoctor, setLedgerDoctor] = useState<ReferringDoctor | null>(null);
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [isEditMode, setIsEditMode] = useState(false);
     const [selectedDoctor, setSelectedDoctor] = useState<ReferringDoctor | null>(null);
     const [isSubmitting, setIsSubmitting] = useState(false);
+
+    const activeRange = periodPreset === 'CUSTOM'
+        ? { from: customFrom || undefined, to: customTo || undefined }
+        : computePresetDates(periodPreset);
+
+    const fetchScopedDoctors = useCallback(async () => {
+        if (periodPreset === 'ALL') {
+            setScopedDoctors(doctors);
+            return;
+        }
+        setIsLoadingStats(true);
+        try {
+            const data = await getReferringDoctors(organizationId, activeRange.from, activeRange.to);
+            setScopedDoctors(data);
+        } catch (err: any) {
+            addNotification({
+                type: 'error',
+                title: 'Filter Failed',
+                message: err.message || 'Could not load referral billing for selected period.',
+            });
+        } finally {
+            setIsLoadingStats(false);
+        }
+    }, [organizationId, periodPreset, activeRange.from, activeRange.to, doctors, addNotification]);
+
+    useEffect(() => {
+        fetchScopedDoctors();
+    }, [fetchScopedDoctors]);
+
+    const displayedDoctors = periodPreset === 'ALL' ? doctors : scopedDoctors;
+
+    const totalReferralBilled = displayedDoctors.reduce((sum, d) => sum + Number(d.amountBilled || 0), 0);
+    const totalReferralCount = displayedDoctors.reduce((sum, d) => sum + Number(d.referralCount || 0), 0);
+    const totalCommissionEarned = displayedDoctors.reduce((sum, d) => sum + Number(d.commissionEarned || 0), 0);
+    const totalPendingCommission = displayedDoctors.reduce((sum, d) => sum + Number(d.pendingCommission || 0), 0);
+    const avgCommission = displayedDoctors.length > 0
+        ? Math.round(displayedDoctors.reduce((sum, d) => sum + (d.commissionPercent || 0), 0) / displayedDoctors.length)
+        : 0;
 
     const [form, setForm] = useState({
         doctorName: '',
@@ -47,7 +115,7 @@ export const ReferringDoctorsSettingsTab: React.FC<ReferringDoctorsSettingsTabPr
         isActive: true,
     });
 
-    const filteredDoctors = doctors.filter((doc) => {
+    const filteredDoctors = displayedDoctors.filter((doc) => {
         const query = searchQuery.toLowerCase();
         return (
             doc.doctorName.toLowerCase().includes(query) ||
@@ -198,8 +266,9 @@ export const ReferringDoctorsSettingsTab: React.FC<ReferringDoctorsSettingsTabPr
                         <div>
                             <span className="text-[11px] font-medium text-slate-400 uppercase tracking-wider block">Active Network</span>
                             <span className="text-xl font-bold text-slate-900 mt-0.5 block">
-                                {doctors.filter((d) => d.isActive).length} Doctors
+                                {displayedDoctors.filter((d) => d.isActive).length} Doctors
                             </span>
+                            <span className="text-[11px] text-slate-500">Avg. Commission: {avgCommission}%</span>
                         </div>
                         <div className="w-10 h-10 rounded-xl bg-cyan-100 text-cyan-700 flex items-center justify-center">
                             <Users className="w-5 h-5" />
@@ -208,42 +277,87 @@ export const ReferringDoctorsSettingsTab: React.FC<ReferringDoctorsSettingsTabPr
 
                     <div className="p-4 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between">
                         <div>
-                            <span className="text-[11px] font-medium text-slate-400 uppercase tracking-wider block">Average Commission</span>
+                            <span className="text-[11px] font-medium text-slate-400 uppercase tracking-wider block">Total Referral Billed</span>
                             <span className="text-xl font-bold text-slate-900 mt-0.5 block">
-                                {doctors.length > 0
-                                    ? Math.round(
-                                          doctors.reduce((sum, d) => sum + (d.commissionPercent || 0), 0) / doctors.length
-                                      )
-                                    : 0}
-                                %
+                                {isLoadingStats ? '...' : formatINR(totalReferralBilled)}
                             </span>
+                            <span className="text-[11px] text-slate-500">{totalReferralCount} billed referrals</span>
                         </div>
                         <div className="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
-                            <Percent className="w-5 h-5" />
+                            <IndianRupee className="w-5 h-5" />
                         </div>
                     </div>
 
                     <div className="p-4 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between">
                         <div>
-                            <span className="text-[11px] font-medium text-slate-400 uppercase tracking-wider block">Ledger Mode</span>
-                            <span className="text-xs font-bold text-slate-800 mt-0.5 block">Automated B2B Ledger</span>
+                            <span className="text-[11px] font-medium text-slate-400 uppercase tracking-wider block">Commission Payable</span>
+                            <span className="text-xl font-bold text-amber-700 mt-0.5 block">
+                                {isLoadingStats ? '...' : formatINR(totalPendingCommission)}
+                            </span>
+                            <span className="text-[11px] text-slate-500">Earned (period): {formatINR(totalCommissionEarned)}</span>
                         </div>
-                        <div className="w-10 h-10 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center">
+                        <div className="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center">
                             <Receipt className="w-5 h-5" />
                         </div>
                     </div>
                 </div>
 
-                {/* Search */}
-                <div className="mt-6 relative">
-                    <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                    <input
-                        type="text"
-                        placeholder="Search by doctor name, clinic, or medical council registration number..."
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
-                        className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-cyan-500/20 focus:border-cyan-500 outline-none transition-colors"
-                    />
+                {/* Search & Period Filter */}
+                <div className="mt-6 flex flex-col lg:flex-row lg:items-center gap-3">
+                    <div className="relative flex-1">
+                        <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                        <input
+                            type="text"
+                            placeholder="Search by doctor name, clinic, or medical council registration number..."
+                            value={searchQuery}
+                            onChange={(e) => setSearchQuery(e.target.value)}
+                            className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-cyan-500/20 focus:border-cyan-500 outline-none transition-colors"
+                        />
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5">
+                        <Calendar className="w-3.5 h-3.5 text-slate-400 mr-1" />
+                        {(
+                            [
+                                { id: 'ALL', label: 'All Time' },
+                                { id: 'THIS_MONTH', label: 'This Month' },
+                                { id: 'LAST_MONTH', label: 'Last Month' },
+                                { id: 'LAST_30_DAYS', label: 'Last 30 Days' },
+                                { id: 'CUSTOM', label: 'Custom' },
+                            ] as { id: PeriodPreset; label: string }[]
+                        ).map((chip) => (
+                            <button
+                                key={chip.id}
+                                type="button"
+                                onClick={() => setPeriodPreset(chip.id)}
+                                className={`px-2.5 py-1.5 text-[11px] font-semibold rounded-lg border transition-colors ${
+                                    periodPreset === chip.id
+                                        ? 'bg-cyan-600 text-white border-cyan-600'
+                                        : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                                }`}
+                            >
+                                {chip.label}
+                            </button>
+                        ))}
+
+                        {periodPreset === 'CUSTOM' && (
+                            <div className="flex items-center gap-1.5 ml-1">
+                                <input
+                                    type="date"
+                                    value={customFrom}
+                                    onChange={(e) => setCustomFrom(e.target.value)}
+                                    className="px-2 py-1 text-[11px] border border-slate-200 rounded-lg bg-white"
+                                />
+                                <span className="text-xs text-slate-400">to</span>
+                                <input
+                                    type="date"
+                                    value={customTo}
+                                    onChange={(e) => setCustomTo(e.target.value)}
+                                    className="px-2 py-1 text-[11px] border border-slate-200 rounded-lg bg-white"
+                                />
+                            </div>
+                        )}
+                    </div>
                 </div>
             </div>
 
@@ -303,6 +417,48 @@ export const ReferringDoctorsSettingsTab: React.FC<ReferringDoctorsSettingsTabPr
                         ),
                     },
                     {
+                        key: 'referralCount',
+                        header: 'Referrals',
+                        headerClassName: 'px-4 py-3.5',
+                        cellClassName: 'px-4 py-4 text-xs font-semibold text-slate-700',
+                        sortValue: (doc) => doc.referralCount || 0,
+                        render: (doc) => doc.referralCount ?? 0,
+                    },
+                    {
+                        key: 'amountBilled',
+                        header: 'Amount Billed',
+                        headerClassName: 'px-4 py-3.5',
+                        cellClassName: 'px-4 py-4 text-xs font-bold text-slate-900',
+                        sortValue: (doc) => doc.amountBilled || 0,
+                        render: (doc) => (
+                            <button
+                                type="button"
+                                onClick={() => setLedgerDoctor(doc)}
+                                className="hover:text-cyan-700 hover:underline text-left"
+                                title="View Referral Ledger"
+                            >
+                                {formatINR(doc.amountBilled)}
+                            </button>
+                        ),
+                    },
+                    {
+                        key: 'pendingCommission',
+                        header: 'Commission Payable',
+                        headerClassName: 'px-4 py-3.5',
+                        cellClassName: 'px-4 py-4 text-xs',
+                        sortValue: (doc) => doc.pendingCommission || 0,
+                        render: (doc) => (
+                            <div>
+                                <div className="font-bold text-amber-700">{formatINR(doc.pendingCommission)}</div>
+                                {(doc.totalSettled || 0) > 0 && (
+                                    <div className="text-[10px] text-emerald-600">
+                                        Settled: {formatINR(doc.totalSettled)}
+                                    </div>
+                                )}
+                            </div>
+                        ),
+                    },
+                    {
                         key: 'status',
                         header: 'Status',
                         headerClassName: 'px-6 py-3.5',
@@ -330,6 +486,14 @@ export const ReferringDoctorsSettingsTab: React.FC<ReferringDoctorsSettingsTabPr
                         sortable: false,
                         render: (doc) => (
                             <div className="flex items-center justify-end gap-1">
+                                <button
+                                    type="button"
+                                    onClick={() => setLedgerDoctor(doc)}
+                                    className="p-1.5 text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors"
+                                    title="View Referral Ledger & Payouts"
+                                >
+                                    <FileSpreadsheet className="w-4 h-4" />
+                                </button>
                                 <button
                                     type="button"
                                     onClick={() => handleOpenEdit(doc)}
@@ -485,6 +649,20 @@ export const ReferringDoctorsSettingsTab: React.FC<ReferringDoctorsSettingsTabPr
                         </form>
                     </div>
                 </div>
+            )}
+            {/* Referral Ledger & Payout Modal */}
+            {ledgerDoctor && (
+                <ReferringDoctorLedgerModal
+                    doctor={ledgerDoctor}
+                    organizationId={organizationId}
+                    fromDate={activeRange.from}
+                    toDate={activeRange.to}
+                    onClose={() => setLedgerDoctor(null)}
+                    onPayoutRecorded={() => {
+                        onRefresh();
+                        fetchScopedDoctors();
+                    }}
+                />
             )}
         </div>
     );

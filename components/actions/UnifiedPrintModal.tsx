@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import Barcode from 'react-barcode';
 import {
     Printer,
     FileText,
@@ -8,18 +7,20 @@ import {
     X,
     ZoomIn,
     ZoomOut,
-    RotateCcw,
     Sliders,
-    CheckCircle2,
-    Building2,
-    Calendar,
-    User,
     Download,
     Loader2,
 } from 'lucide-react';
 import type { Organization } from '../../types';
 import { getOrganizationById } from '../../services/api';
 import { PrintableInvoice } from './PrintableInvoice';
+import {
+    BarcodeLabelSheet,
+    BarcodePrintMode,
+    ROLL_PRESET_SPECS,
+    ThermalRollPreset,
+} from './BarcodeLabelSheet';
+import { BarcodePrintSettings } from './BarcodePrintSettings';
 
 export type PrintType = 'bill' | 'barcode' | 'report';
 export type BillPrintFormat = 'a4' | 'thermal';
@@ -71,13 +72,37 @@ export const UnifiedPrintModal: React.FC<UnifiedPrintModalProps> = ({
     const [isPrinting, setIsPrinting] = useState<boolean>(false);
     const [isReloadingReport, setIsReloadingReport] = useState<boolean>(false);
     const [zoom, setZoom] = useState<number>(100);
+    const [barcodeMode, setBarcodeMode] = useState<BarcodePrintMode>('roll');
+    const [rollPreset, setRollPreset] = useState<ThermalRollPreset>('50x25');
+    const [startPosition, setStartPosition] = useState<number>(1);
+    const [sheetMemoryNotice, setSheetMemoryNotice] = useState<string | null>(null);
     const reportIframeRef = useRef<HTMLIFrameElement>(null);
 
     useEffect(() => {
         if (isOpen) {
             setIncludeHeader(defaultIncludeHeader);
+            if (printType === 'barcode') {
+                try {
+                    const savedSlot = localStorage.getItem('lims_desmat48_last_slot');
+                    if (savedSlot) {
+                        const lastSlot = parseInt(savedSlot, 10);
+                        if (!isNaN(lastSlot) && lastSlot >= 1 && lastSlot < 48) {
+                            const nextSlot = lastSlot + 1;
+                            setStartPosition(nextSlot);
+                            setSheetMemoryNotice(
+                                `Last print ended at Slot #${lastSlot}. Pre-selected Slot #${nextSlot} (${48 - lastSlot} left).`
+                            );
+                        } else {
+                            setStartPosition(1);
+                            setSheetMemoryNotice(null);
+                        }
+                    }
+                } catch {
+                    // Ignore storage restrictions
+                }
+            }
         }
-    }, [isOpen, defaultIncludeHeader]);
+    }, [isOpen, defaultIncludeHeader, printType]);
 
     // Dynamic top clearance (mm) from Master Settings, with live adjustment
     const resolveOrgTopMargin = (org?: Organization | null): number => {
@@ -204,13 +229,29 @@ export const UnifiedPrintModal: React.FC<UnifiedPrintModalProps> = ({
 
         const isThermalBill = billFormat === 'thermal' && printType === 'bill';
         const isBarcode = printType === 'barcode';
+        const isThermalBarcode = isBarcode && barcodeMode === 'roll';
+        const isDesmat48 = isBarcode && barcodeMode === 'desmat48';
+        const rollSpec = ROLL_PRESET_SPECS[rollPreset];
+
+        if (isDesmat48) {
+            const endSlot = Math.min(48, startPosition + barcodes.length - 1);
+            try {
+                if (endSlot >= 48) {
+                    localStorage.removeItem('lims_desmat48_last_slot');
+                } else {
+                    localStorage.setItem('lims_desmat48_last_slot', String(endSlot));
+                }
+            } catch {
+                // Ignore storage restrictions
+            }
+        }
 
         const iframe = document.createElement('iframe');
         iframe.style.position = 'fixed';
         iframe.style.left = '-9999px';
         iframe.style.top = '0';
-        iframe.style.width = isThermalBill ? '80mm' : isBarcode ? '50mm' : '210mm';
-        iframe.style.height = isBarcode ? '25mm' : '297mm';
+        iframe.style.width = isThermalBill ? '80mm' : isThermalBarcode ? `${rollSpec.widthMm}mm` : '210mm';
+        iframe.style.height = isThermalBarcode ? `${rollSpec.heightMm}mm` : '297mm';
         iframe.style.opacity = '0';
         iframe.style.pointerEvents = 'none';
         iframe.style.border = '0';
@@ -251,7 +292,7 @@ export const UnifiedPrintModal: React.FC<UnifiedPrintModalProps> = ({
                     <style>
                         @page {
                             margin: 0;
-                            size: ${isThermalBill ? '80mm auto' : isBarcode ? '50mm 25mm' : 'A4 portrait'};
+                            size: ${isThermalBill ? '80mm auto' : isThermalBarcode ? `${rollSpec.widthMm}mm ${rollSpec.heightMm}mm` : 'A4 portrait'};
                         }
                         * {
                             box-sizing: border-box;
@@ -291,33 +332,39 @@ export const UnifiedPrintModal: React.FC<UnifiedPrintModalProps> = ({
                         }
                         .print-barcode-list {
                             display: block !important;
-                            width: 50mm !important;
+                            width: ${rollSpec.widthMm}mm !important;
                             max-width: none !important;
                             margin: 0 !important;
                             padding: 0 !important;
                         }
                         .print-barcode-sticker {
-                            width: 50mm !important;
-                            height: 25mm !important;
-                            padding: 1.5mm 2mm !important;
+                            width: ${rollSpec.widthMm}mm !important;
+                            height: ${rollSpec.heightMm}mm !important;
                             margin: 0 !important;
                             border: none !important;
                             border-radius: 0 !important;
                             box-shadow: none !important;
                             page-break-after: always !important;
                             break-after: page !important;
-                            display: flex !important;
-                            flex-direction: column !important;
-                            justify-content: space-between !important;
                             overflow: hidden !important;
                         }
                         .print-barcode-sticker:last-child {
                             page-break-after: auto !important;
                             break-after: auto !important;
                         }
-                        .print-barcode-sticker svg {
-                            max-width: 46mm !important;
-                            height: 12mm !important;
+                        .print-desmat48-sheet {
+                            width: 210mm !important;
+                            min-height: 297mm !important;
+                            margin: 0 !important;
+                            border: none !important;
+                            box-shadow: none !important;
+                        }
+                        .print-desmat48-slot {
+                            border: none !important;
+                        }
+                        .print-desmat48-empty {
+                            border: none !important;
+                            color: transparent !important;
                         }
                         @media print {
                             /* Override global index.css body * { visibility: hidden; } inside isolated print iframe */
@@ -382,7 +429,11 @@ export const UnifiedPrintModal: React.FC<UnifiedPrintModalProps> = ({
                                     {reportTitle && printType === 'report' && reportTitle}
                                 </h3>
                                 <span className="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">
-                                    {printType === 'bill' ? (billFormat === 'thermal' ? '80mm POS Slip' : 'A4 Tax Invoice') : printType === 'barcode' ? '50x25mm Roll' : 'Clinical PDF'}
+                                    {printType === 'bill'
+                                        ? (billFormat === 'thermal' ? '80mm POS Slip' : 'A4 Tax Invoice')
+                                        : printType === 'barcode'
+                                        ? (barcodeMode === 'desmat48' ? 'Desmat 48 A4' : `${ROLL_PRESET_SPECS[rollPreset].label} Roll`)
+                                        : 'Clinical PDF'}
                                 </span>
                             </div>
                             <p className="text-xs text-slate-400">
@@ -487,37 +538,12 @@ export const UnifiedPrintModal: React.FC<UnifiedPrintModalProps> = ({
 
                             {/* 2. SPECIMEN BARCODES */}
                             {printType === 'barcode' && (
-                                <div className="print-barcode-list flex flex-wrap justify-center gap-4 max-w-[540px]">
-                                    {barcodes.map((b, idx) => (
-                                        <div
-                                            key={idx}
-                                            className="print-barcode-sticker bg-white border border-slate-300 rounded-sm shadow-xs font-sans flex flex-col justify-between overflow-hidden"
-                                            style={{ width: '50mm', height: '25mm', padding: '1.5mm 2mm', boxSizing: 'border-box' }}
-                                        >
-                                            <div className="flex justify-between items-center text-[7.5pt] font-bold leading-tight text-slate-900">
-                                                <span className="truncate max-w-[30mm]">{b.patientName}</span>
-                                                <span className="font-mono text-slate-700 shrink-0">{b.mrn}</span>
-                                            </div>
-                                            <div className="flex justify-center items-center my-[0.5mm]">
-                                                <Barcode
-                                                    value={b.barcode}
-                                                    format="CODE128"
-                                                    width={1.2}
-                                                    height={28}
-                                                    fontSize={9}
-                                                    margin={0}
-                                                    displayValue={true}
-                                                />
-                                            </div>
-                                            <div className="flex justify-between items-center text-[6.5pt] text-slate-700 leading-none">
-                                                <span className="uppercase font-mono font-bold text-cyan-800 shrink-0">
-                                                    {b.specimenType || 'SERUM'}
-                                                </span>
-                                                <span className="truncate max-w-[28mm] text-right">{b.testName}</span>
-                                            </div>
-                                        </div>
-                                    ))}
-                                </div>
+                                <BarcodeLabelSheet
+                                    barcodes={barcodes}
+                                    barcodeMode={barcodeMode}
+                                    rollPreset={rollPreset}
+                                    startPosition={startPosition}
+                                />
                             )}
                         </div>
                         )}
@@ -579,6 +605,29 @@ export const UnifiedPrintModal: React.FC<UnifiedPrintModalProps> = ({
                                         {billFormat === 'a4' ? 'Detailed tax invoice with branding & tariffs' : 'Compact receipt for POS thermal roll printers'}
                                     </p>
                                 </div>
+                            )}
+
+                            {/* 1b. Specimen Barcode Settings */}
+                            {printType === 'barcode' && (
+                                <BarcodePrintSettings
+                                    barcodeMode={barcodeMode}
+                                    onChangeMode={setBarcodeMode}
+                                    rollPreset={rollPreset}
+                                    onChangeRollPreset={setRollPreset}
+                                    startPosition={startPosition}
+                                    onChangeStartPosition={setStartPosition}
+                                    onResetSlot={() => {
+                                        setStartPosition(1);
+                                        setSheetMemoryNotice('Reset to fresh A4 sheet starting at Slot #1.');
+                                        try {
+                                            localStorage.removeItem('lims_desmat48_last_slot');
+                                        } catch {
+                                            // Ignore
+                                        }
+                                    }}
+                                    barcodeCount={barcodes.length}
+                                    sheetMemoryNotice={sheetMemoryNotice}
+                                />
                             )}
 
                             {/* 2. Header / Pre-printed Pad Switcher (for both Bill & Clinical Report) */}

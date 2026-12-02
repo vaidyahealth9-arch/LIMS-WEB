@@ -87,15 +87,23 @@ const CreateTests: React.FC = () => {
         let addedCount = 0;
         matchingAvailable.forEach((orgTest) => {
             const key = String(orgTest.testId);
-            if (!existingTestIds.has(orgTest.testId) && !newSelected[key]) {
-                newSelected[key] = {
-                    numberOfSpecimens: orgTest.defaultNumberOfSpecimens || 1,
-                    specimenTypeId: orgTest.specimenTypeId || 1,
-                    testName: orgTest.testName,
-                    packageId: pkg.id,
-                    packageName: pkg.packageName,
-                };
-                addedCount++;
+            if (!existingTestIds.has(orgTest.testId)) {
+                if (!newSelected[key]) {
+                    newSelected[key] = {
+                        numberOfSpecimens: orgTest.defaultNumberOfSpecimens || 1,
+                        specimenTypeId: orgTest.specimenTypeId || 1,
+                        testName: orgTest.testName,
+                        packageId: pkg.id,
+                        packageName: pkg.packageName,
+                    };
+                    addedCount++;
+                } else if (newSelected[key].packageId !== pkg.id) {
+                    newSelected[key] = {
+                        ...newSelected[key],
+                        packageId: pkg.id,
+                        packageName: pkg.packageName,
+                    };
+                }
             }
         });
 
@@ -484,6 +492,11 @@ const CreateTests: React.FC = () => {
         setSelectedTests(prev => {
             const newSelection = { ...prev };
             if (newSelection[testId]) {
+                // Tests belonging to a selected package cannot be deselected individually;
+                // deselect the package from the package selector instead.
+                if (newSelection[testId].packageId) {
+                    return prev;
+                }
                 delete newSelection[testId];
             } else {
                 newSelection[testId] = {
@@ -729,15 +742,18 @@ const CreateTests: React.FC = () => {
                                     type="button"
                                     onClick={() => {
                                         if (isEncounterLockedForTestChanges) return;
-                                        const allTests = availableTests.reduce((acc, test) => {
-                                            acc[test.testId] = {
-                                                testName: test.testName,
-                                                specimenTypeId: test.specimenTypeId,
-                                                numberOfSpecimens: test.defaultNumberOfSpecimens || 1,
-                                            };
-                                            return acc;
-                                        }, {} as Record<string, { numberOfSpecimens: number; specimenTypeId: number; testName: string; }>);
-                                        setSelectedTests(allTests);
+                                        setSelectedTests(prev => {
+                                            const allTests: Record<string, SelectedTestEntry> = {};
+                                            availableTests.forEach((test) => {
+                                                const key = String(test.testId);
+                                                allTests[key] = prev[key] ?? {
+                                                    testName: test.testName,
+                                                    specimenTypeId: test.specimenTypeId,
+                                                    numberOfSpecimens: test.defaultNumberOfSpecimens || 1,
+                                                };
+                                            });
+                                            return allTests;
+                                        });
                                     }}
                                     disabled={isEncounterLockedForTestChanges}
                                     className="text-xs px-3 py-1.5 bg-cyan-100 text-cyan-700 font-semibold rounded-lg hover:bg-cyan-200 transition-colors"
@@ -764,25 +780,34 @@ const CreateTests: React.FC = () => {
                                     <div className="divide-y divide-gray-100">
                                         {filteredTests.map(test => {
                                             const isExisting = existingTestIds.has(test.testId);
-                                            const isSelected = Object.keys(selectedTests).includes(String(test.testId));
+                                            const selectedEntry = selectedTests[String(test.testId)];
+                                            const isSelected = Boolean(selectedEntry);
+                                            const isFromPackage = !isExisting && Boolean(selectedEntry?.packageId);
+                                            const isLockedSelection = isExisting || isFromPackage;
                                             return (
                                             <label
                                                 key={test.testId}
-                                                className={`flex items-center gap-4 p-4 ${isExisting ? 'bg-gray-100 cursor-not-allowed' : 'cursor-pointer hover:bg-cyan-50 transition-colors'} ${
-                                                    isSelected && !isExisting ? 'bg-cyan-50/50' : ''
+                                                className={`flex items-center gap-4 p-4 ${isLockedSelection ? 'bg-gray-100 cursor-not-allowed' : 'cursor-pointer hover:bg-cyan-50 transition-colors'} ${
+                                                    isSelected && !isLockedSelection ? 'bg-cyan-50/50' : ''
                                                 }`}
                                             >
                                                 <input
                                                     type="checkbox"
                                                     checked={isSelected || isExisting}
-                                                    disabled={isExisting || isEncounterLockedForTestChanges}
-                                                    onChange={() => !isExisting && !isEncounterLockedForTestChanges && toggleTest(String(test.testId))}
+                                                    disabled={isLockedSelection || isEncounterLockedForTestChanges}
+                                                    onChange={() => !isLockedSelection && !isEncounterLockedForTestChanges && toggleTest(String(test.testId))}
                                                     className="w-5 h-5 text-cyan-600 border-gray-300 rounded focus:ring-cyan-500 focus:ring-2 disabled:opacity-50"
                                                 />
                                                 <div className="flex-1">
-                                                    <div className="flex items-center gap-2">
-                                                        <p className={`font-semibold ${isExisting ? 'text-gray-500' : 'text-gray-800'}`}>{test.testName}</p>
+                                                    <div className="flex items-center flex-wrap gap-2">
+                                                        <p className={`font-semibold ${isLockedSelection ? 'text-gray-500' : 'text-gray-800'}`}>{test.testName}</p>
                                                         {isExisting && <span className="text-[10px] px-2 py-0.5 bg-gray-200 text-gray-600 rounded">Existing Order</span>}
+                                                        {isFromPackage && (
+                                                            <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 bg-teal-50 text-teal-700 border border-teal-200 rounded-full">
+                                                                <Layers className="w-2.5 h-2.5" />
+                                                                {selectedEntry?.packageName || 'Package'}
+                                                            </span>
+                                                        )}
                                                     </div>
                                                     {test.testCode && (
                                                         <p className="text-xs text-gray-500 mt-0.5">Code: {test.testCode}</p>
@@ -814,15 +839,17 @@ const CreateTests: React.FC = () => {
                                 ) : (
                                     Object.entries(selectedTests).map(([testId, testInfo]) => {
                                         const isExisting = existingTestIds.has(parseInt(testId, 10));
+                                        const isFromPackage = !isExisting && Boolean(testInfo.packageId);
+                                        const isLockedSelection = isExisting || isFromPackage;
                                         return (
-                                        <div key={testId} className={`flex items-center gap-4 p-3 rounded-lg shadow-sm border border-gray-200 ${isExisting ? 'bg-gray-50' : 'bg-white'}`}>
+                                        <div key={testId} className={`flex items-center gap-4 p-3 rounded-lg shadow-sm border border-gray-200 ${isLockedSelection ? 'bg-gray-50' : 'bg-white'}`}>
                                             <div className="flex-1">
                                                 <div className="flex items-center flex-wrap gap-2">
-                                                    <p className={`font-semibold ${isExisting ? 'text-gray-500' : 'text-gray-800'}`}>
+                                                    <p className={`font-semibold ${isLockedSelection ? 'text-gray-500' : 'text-gray-800'}`}>
                                                         {testInfo.testName}
                                                     </p>
                                                     {isExisting && <span className="text-[10px] px-2 py-0.5 bg-gray-200 text-gray-600 rounded">Existing Order</span>}
-                                                    {!isExisting && testInfo.packageName && (
+                                                    {isFromPackage && (
                                                         <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 bg-teal-50 text-teal-700 border border-teal-200 rounded-full">
                                                             <Layers className="w-2.5 h-2.5" />
                                                             {testInfo.packageName}
@@ -843,7 +870,13 @@ const CreateTests: React.FC = () => {
                                                 />
                                             </div>
                                             {!isExisting && !isEncounterLockedForTestChanges && (
-                                                <button type="button" onClick={() => toggleTest(testId)} className="text-red-500 hover:text-red-700">
+                                                <button
+                                                    type="button"
+                                                    disabled={isFromPackage}
+                                                    onClick={() => !isFromPackage && toggleTest(testId)}
+                                                    title={isFromPackage ? 'Included in package — deselect the package above to remove' : 'Remove test'}
+                                                    className={isFromPackage ? 'text-gray-300 cursor-not-allowed' : 'text-red-500 hover:text-red-700 cursor-pointer'}
+                                                >
                                                     <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
                                                         <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd" />
                                                     </svg>

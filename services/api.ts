@@ -1,5 +1,5 @@
 
-import type { Test, OrganizationTest, Unit, SpecimenType, TestAnalyte, ReferenceRange, TestInterpretationRule, Organization, User, UserCreateRequest, UserUpdateRequest, Patient, Encounter, ServiceRequest, Specimen, Observation, Bill, PatientRegistrationResponse, BillableDetails, ServiceRequestAnalyte, GroupedAnalyte, InterpretationRule, Analyte, TestCatalogImportResponse, DashboardData, MasterTest, ReportApprovalStatus, TestPackage, ReferringDoctor, TransitManifest } from '../types';
+import type { Test, OrganizationTest, Unit, SpecimenType, TestAnalyte, ReferenceRange, TestInterpretationRule, Organization, User, UserCreateRequest, UserUpdateRequest, Patient, Encounter, ServiceRequest, Specimen, Observation, Bill, PatientRegistrationResponse, BillableDetails, ServiceRequestAnalyte, GroupedAnalyte, InterpretationRule, Analyte, TestCatalogImportResponse, DashboardData, MasterTest, ReportApprovalStatus, TestPackage, ReferringDoctor, ReferralLedgerResponse, ReferralPayout, ReferralPayoutRequest, TransitManifest } from '../types';
 
 // Use relative /api path in production so requests go through nginx proxy
 const API_BASE_URL = '/api';
@@ -1172,8 +1172,38 @@ export const getSatelliteBranches = (parentOrgId: string | number): Promise<Orga
 
 // ==================== REFERRING DOCTORS API ====================
 
-export const getReferringDoctors = (organizationId: string | number): Promise<ReferringDoctor[]> => {
-    return fetchApi<ReferringDoctor[]>(`${API_BASE_URL}/referring-doctors?organizationId=${organizationId}`);
+export const getReferringDoctors = (
+    organizationId: string | number,
+    fromDate?: string,
+    toDate?: string
+): Promise<ReferringDoctor[]> => {
+    const params = new URLSearchParams({ organizationId: String(organizationId) });
+    if (fromDate) params.append('fromDate', fromDate);
+    if (toDate) params.append('toDate', toDate);
+    return fetchApi<ReferringDoctor[]>(`${API_BASE_URL}/referring-doctors?${params.toString()}`);
+};
+
+export const getReferringDoctorLedger = (
+    organizationId: string | number,
+    doctorId: number,
+    fromDate?: string,
+    toDate?: string
+): Promise<ReferralLedgerResponse> => {
+    const params = new URLSearchParams({ organizationId: String(organizationId) });
+    if (fromDate) params.append('fromDate', fromDate);
+    if (toDate) params.append('toDate', toDate);
+    return fetchApi<ReferralLedgerResponse>(`${API_BASE_URL}/referring-doctors/${doctorId}/ledger?${params.toString()}`);
+};
+
+export const recordReferringDoctorPayout = (
+    organizationId: string | number,
+    doctorId: number,
+    data: ReferralPayoutRequest
+): Promise<ReferralPayout> => {
+    return fetchApi<ReferralPayout>(`${API_BASE_URL}/referring-doctors/${doctorId}/payouts?organizationId=${organizationId}`, {
+        method: 'POST',
+        body: JSON.stringify(data),
+    });
 };
 
 export const createReferringDoctor = (organizationId: string | number, data: Partial<ReferringDoctor>): Promise<ReferringDoctor> => {

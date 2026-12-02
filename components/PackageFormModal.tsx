@@ -72,6 +72,15 @@ const PackageFormModal: React.FC<PackageFormModalProps> = ({
     const savingsAmount = Math.max(0, individualTotal - price);
     const savingsPercent = individualTotal > 0 ? Math.round((savingsAmount / individualTotal) * 100) : 0;
 
+    const selectedTests = useMemo(() => {
+        const selectedSet = new Set(selectedTestIds);
+        return availableTests
+            .filter(t => selectedSet.has(t.testId))
+            .sort((a, b) =>
+                (a.testName || '').localeCompare(b.testName || '', undefined, { sensitivity: 'base' })
+            );
+    }, [availableTests, selectedTestIds]);
+
     const filteredTests = useMemo(() => {
         const sorted = [...availableTests].sort((a, b) =>
             (a.testName || '').localeCompare(b.testName || '', undefined, { sensitivity: 'base' })
@@ -283,6 +292,49 @@ const PackageFormModal: React.FC<PackageFormModalProps> = ({
                             </div>
                         )}
                     </div>
+
+                    {/* Selected Tests Summary Chips */}
+                    {selectedTests.length > 0 && (
+                        <div className="bg-teal-50/60 border border-teal-200/80 rounded-xl p-3">
+                            <div className="flex items-center justify-between mb-2">
+                                <span className="text-[11px] font-semibold text-teal-800 uppercase tracking-wide">
+                                    Selected Tests ({selectedTests.length})
+                                </span>
+                                {selectedTests.length > 1 && (
+                                    <button
+                                        type="button"
+                                        onClick={() => setSelectedTestIds([])}
+                                        className="text-[11px] font-medium text-rose-600 hover:text-rose-700 transition-colors"
+                                    >
+                                        Clear all
+                                    </button>
+                                )}
+                            </div>
+                            <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto pr-1">
+                                {selectedTests.map(t => (
+                                    <span
+                                        key={t.testId}
+                                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-white text-teal-900 border border-teal-200"
+                                    >
+                                        <span className="truncate max-w-[200px]" title={t.testName}>
+                                            {t.testName}
+                                        </span>
+                                        <span className="text-[10px] text-teal-600 font-normal">
+                                            ₹{(t.price || 0).toFixed(0)}
+                                        </span>
+                                        <button
+                                            type="button"
+                                            onClick={() => toggleTest(t.testId)}
+                                            aria-label={`Remove ${t.testName}`}
+                                            className="p-0.5 rounded-full text-teal-500 hover:text-rose-600 hover:bg-rose-50 transition-colors"
+                                        >
+                                            <X className="w-3 h-3" />
+                                        </button>
+                                    </span>
+                                ))}
+                            </div>
+                        </div>
+                    )}
 
                     {/* Test Selection Table */}
                     <div>
