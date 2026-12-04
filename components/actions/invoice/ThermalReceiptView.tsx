@@ -106,6 +106,18 @@ export const ThermalReceiptView: React.FC<ThermalReceiptViewProps> = ({
                     <span>Paid ({data.paymentMode}):</span>
                     <span>{formatINR(data.paidAmount)}</span>
                 </div>
+                {data.payments.length > 1 && (
+                    <div className="pl-2 border-l border-slate-400 space-y-0.5 text-[9px] text-slate-700">
+                        {data.payments.map((p, idx) => (
+                            <div key={idx} className="flex justify-between">
+                                <span>
+                                    {p.formattedDate} ({p.paymentMethod})
+                                </span>
+                                <span>{formatINR(p.amount)}</span>
+                            </div>
+                        ))}
+                    </div>
+                )}
                 <div className="flex justify-between font-bold text-xs pt-0.5">
                     <span>Balance Due:</span>
                     <span>{formatINR(data.dueAmount)}</span>

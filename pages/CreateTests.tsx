@@ -3,7 +3,6 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { getEnabledTestsForLab, createServiceRequest, getEncounterById, getServiceRequestById, getSpecimensByServiceRequest, updateServiceRequest, syncBill } from '../services/api';
 import type { OrganizationTest, Encounter, TestPackage } from '../types';
 import { getPackages } from '../services/api';
-import BarcodeStickerModal from '../components/BarcodeStickerModal';
 import { Layers, Printer, Tag } from 'lucide-react';
 import { useNotifications } from '../services/NotificationContext';
 import { WorkflowStepper } from '../components/WorkflowStepper';
@@ -31,7 +30,6 @@ const CreateTests: React.FC = () => {
     const [hasPrefilledExistingTests, setHasPrefilledExistingTests] = useState(false);
     const [existingTestIds, setExistingTestIds] = useState<Set<number>>(new Set());
     const [availablePackages, setAvailablePackages] = useState<TestPackage[]>([]);
-    const [isStickerModalOpen, setIsStickerModalOpen] = useState(false);
     const [isBarcodeModalOpen, setIsBarcodeModalOpen] = useState(false);
 
     const handleSelectPackage = (pkg: TestPackage) => {
@@ -583,7 +581,7 @@ const CreateTests: React.FC = () => {
                                 
                                 <div className="flex flex-wrap justify-center gap-3">
                                     <button
-                                        onClick={() => setIsStickerModalOpen(true)}
+                                        onClick={() => setIsBarcodeModalOpen(true)}
                                         className="group px-5 py-2.5 bg-slate-900 text-white font-bold rounded-xl hover:bg-slate-800 transition-all duration-300 flex items-center gap-2.5 shadow-sm"
                                     >
                                         <Printer className="w-5 h-5 text-teal-400" />
@@ -928,18 +926,6 @@ const CreateTests: React.FC = () => {
                 </form>
                 )}
             </div>
-            {/* Thermal Barcode Sticker Modal */}
-            <BarcodeStickerModal
-                isOpen={isStickerModalOpen}
-                onClose={() => setIsStickerModalOpen(false)}
-                items={generatedBarcodes.map((b) => ({
-                    barcode: b.barcode,
-                    patientName: encounter?.patientName || 'Patient',
-                    patientAgeGender: encounter?.patientAge && encounter?.patientGender ? `${encounter.patientAge} / ${encounter.patientGender}` : '',
-                    testNames: [b.testName],
-                }))}
-            />
-
             {/* Unified Print Modal (Barcodes Preview) */}
             <UnifiedPrintModal
                 isOpen={isBarcodeModalOpen}

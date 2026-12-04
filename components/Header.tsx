@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useNotifications } from '../services/NotificationContext';
 import { useSubscription } from '../services/SubscriptionContext';
-import { Clock } from 'lucide-react';
+import { Clock, Building2 } from 'lucide-react';
 
 const Header: React.FC<{ user: { username: string, roles: string[], organizationName: string } | null, handleLogout: Function }> = ({ user, handleLogout }) => {
     const [isDropdownOpen, setIsDropdownOpen] = useState(false);
@@ -56,7 +56,26 @@ const Header: React.FC<{ user: { username: string, roles: string[], organization
     };
 
     return (
-        <header className="flex items-center justify-end h-20 px-6 bg-white border-b flex-shrink-0">
+        <header className="flex items-center justify-between h-16 px-6 bg-white border-b border-slate-200 flex-shrink-0 gap-4">
+            {/* Lab / Organization Name */}
+            <div className="flex items-center min-w-0">
+                {user?.organizationName && (
+                    <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="w-8 h-8 rounded-lg bg-cyan-50 border border-cyan-100 flex items-center justify-center flex-shrink-0">
+                            <Building2 className="w-4 h-4 text-cyan-700" />
+                        </div>
+                        <div className="flex flex-col min-w-0">
+                            <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 leading-none">
+                                Laboratory
+                            </span>
+                            <span className="text-sm font-bold text-slate-800 truncate leading-tight mt-0.5">
+                                {user.organizationName}
+                            </span>
+                        </div>
+                    </div>
+                )}
+            </div>
+
             {user && (
                 <div className="flex items-center gap-2">
                     {/* Subscription Countdown */}

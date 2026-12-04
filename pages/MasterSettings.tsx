@@ -34,6 +34,7 @@ import AnalytesSettingsTab from '../components/master-settings/AnalytesSettingsT
 import PackagesSettingsTab from '../components/master-settings/PackagesSettingsTab';
 import ReferringDoctorsSettingsTab from '../components/master-settings/ReferringDoctorsSettingsTab';
 import RateCardsSettingsTab from '../components/master-settings/RateCardsSettingsTab';
+import AuditLogPanel from '../components/master-settings/AuditLogPanel';
 import PatientData from './PatientData';
 
 import {
@@ -48,9 +49,9 @@ import {
     RefreshCw,
     Download,
     Tag,
-    ChevronLeft,
-    ChevronRight,
+    History,
 } from 'lucide-react';
+import { CollapsibleSubMenu } from '../components/common';
 
 export type SettingsTabId =
     | 'hospital'
@@ -61,7 +62,8 @@ export type SettingsTabId =
     | 'packages'
     | 'referrals'
     | 'rate-cards'
-    | 'patient-export';
+    | 'patient-export'
+    | 'audit-log';
 
 interface TabConfig {
     id: SettingsTabId;
@@ -91,12 +93,11 @@ export const MasterSettings: React.FC = () => {
         rawTab === 'users' ? 'staff' : (rawTab === 'branches' ? 'hospital' : (rawTab as SettingsTabId));
     
     const [activeTab, setActiveTab] = useState<SettingsTabId>(
-        ['hospital', 'staff', 'branding', 'catalog', 'analytes', 'packages', 'referrals', 'rate-cards', 'patient-export'].includes(initialTab)
+        ['hospital', 'staff', 'branding', 'catalog', 'analytes', 'packages', 'referrals', 'rate-cards', 'patient-export', 'audit-log'].includes(initialTab)
             ? initialTab
             : 'hospital'
     );
     const [isLoading, setIsLoading] = useState(false);
-    const [isNavCollapsed, setIsNavCollapsed] = useState(false);
 
     // Master settings state
     const [currentLab, setCurrentLab] = useState<Organization | null>(null);
@@ -238,6 +239,12 @@ export const MasterSettings: React.FC = () => {
             description: 'Filter & export patient records to Excel',
             icon: Download,
         },
+        {
+            id: 'audit-log',
+            label: 'Activity & Audit Log',
+            description: 'NABL audit trail of clinical, billing & admin activity',
+            icon: History,
+        },
     ];
 
     return (
@@ -275,68 +282,13 @@ export const MasterSettings: React.FC = () => {
 
             {/* 2-Column Responsive Layout: Collapsible Left-Side Settings Rail + Main Panel */}
             <div className="flex flex-col lg:flex-row gap-5 items-start">
-                {/* Left Collapsible Settings Rail */}
-                <aside
-                    className={`transition-all duration-200 shrink-0 bg-white border border-slate-200/80 rounded-2xl p-2.5 shadow-sm lg:sticky lg:top-4 z-10 ${
-                        isNavCollapsed ? 'w-full lg:w-16' : 'w-full lg:w-64'
-                    }`}
-                >
-                    <div className="flex items-center justify-between px-2 py-1.5 border-b border-slate-100 mb-2">
-                        {!isNavCollapsed && (
-                            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-                                Master Configuration
-                            </span>
-                        )}
-                        <button
-                            type="button"
-                            onClick={() => setIsNavCollapsed(!isNavCollapsed)}
-                            className={`p-1 text-slate-400 hover:text-slate-700 rounded-md hover:bg-slate-100 cursor-pointer ${
-                                isNavCollapsed ? 'mx-auto' : ''
-                            }`}
-                            title={isNavCollapsed ? 'Expand Navigation' : 'Collapse Navigation'}
-                            aria-label={isNavCollapsed ? 'Expand Navigation' : 'Collapse Navigation'}
-                        >
-                            {isNavCollapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
-                        </button>
-                    </div>
-
-                    <nav className="space-y-1">
-                        {tabs.map((tab) => {
-                            const TabIcon = tab.icon;
-                            const isActive = activeTab === tab.id;
-
-                            return (
-                                <button
-                                    key={tab.id}
-                                    type="button"
-                                    onClick={() => handleTabChange(tab.id)}
-                                    title={isNavCollapsed ? tab.label : tab.description}
-                                    className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-                                        isActive
-                                            ? 'bg-gradient-to-r from-cyan-600 to-teal-600 text-white shadow-xs'
-                                            : 'text-slate-700 hover:bg-slate-100/80 hover:text-slate-900'
-                                    } ${isNavCollapsed ? 'justify-center px-2' : 'justify-between'}`}
-                                >
-                                    <div className="flex items-center gap-2.5 min-w-0">
-                                        <TabIcon className={`w-4 h-4 shrink-0 ${isActive ? 'text-white' : 'text-slate-400'}`} />
-                                        {!isNavCollapsed && <span className="truncate">{tab.label}</span>}
-                                    </div>
-                                    {!isNavCollapsed && tab.badgeCount !== undefined && tab.badgeCount > 0 && (
-                                        <span
-                                            className={`text-[10px] px-1.5 py-0.5 rounded-full font-bold shrink-0 ${
-                                                isActive
-                                                    ? 'bg-white/20 text-white'
-                                                    : 'bg-slate-100 text-slate-600'
-                                            }`}
-                                        >
-                                            {tab.badgeCount}
-                                        </span>
-                                    )}
-                                </button>
-                            );
-                        })}
-                    </nav>
-                </aside>
+                <CollapsibleSubMenu
+                    title="Master Configuration"
+                    items={tabs}
+                    activeId={activeTab}
+                    onSelect={(id) => handleTabChange(id as SettingsTabId)}
+                    storageKey="lims_master_settings_submenu_collapsed"
+                />
 
                 {/* Right Content Area for Selected Tab */}
                 <div className="flex-1 min-w-0 w-full space-y-6 transition-all duration-200">
@@ -408,6 +360,10 @@ export const MasterSettings: React.FC = () => {
 
                 {activeTab === 'patient-export' && (
                     <PatientData />
+                )}
+
+                {activeTab === 'audit-log' && (
+                    <AuditLogPanel />
                 )}
                 </div>
             </div>

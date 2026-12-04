@@ -37,8 +37,8 @@ const BlockingOverlay: React.FC = () => {
 
                 <p className="text-gray-600 mb-6 text-base leading-relaxed">
                     {isNewAccount
-                        ? 'Welcome to VaidyaMD LIMS! Subscriptions and payments are currently handled manually. Please contact the VaidyaMD Support Team to activate your laboratory account.'
-                        : "Your laboratory's subscription validity has expired. Please contact the VaidyaMD Support Team to renew your subscription and restore access."}
+                        ? 'Welcome to Vaidya LIMS! Subscriptions and payments are currently handled manually. Please contact the Vaidya LIMS Support Team to activate your laboratory account.'
+                        : "Your laboratory's subscription validity has expired. Please contact the Vaidya LIMS Support Team to renew your subscription and restore access."}
                 </p>
 
                 <div className="bg-cyan-50 border border-cyan-100 rounded-2xl p-4 mb-6 text-left flex items-start gap-3">
@@ -46,9 +46,9 @@ const BlockingOverlay: React.FC = () => {
                         <Headphones className="w-5 h-5" />
                     </div>
                     <div className="text-xs text-slate-700 space-y-1">
-                        <div className="font-bold text-slate-900 text-sm">VaidyaMD Support Team</div>
+                        <div className="font-bold text-slate-900 text-sm">Vaidya LIMS Support Team</div>
                         <p>
-                            Reach out to your VaidyaMD onboarding representative or support team with your
+                            Reach out to your Vaidya LIMS onboarding representative or support team with your
                             organization code to activate or extend your validity.
                         </p>
                     </div>

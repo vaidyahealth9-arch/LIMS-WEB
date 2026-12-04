@@ -4,66 +4,24 @@ import { getObservationsForServiceRequest, getHistoricalObservationSeriesForServ
 import { useNotifications } from '../services/NotificationContext';
 import type { Encounter, Organization, ReportApprovalStatus, User } from '../types';
 import { WorkflowStepper } from '../components/WorkflowStepper';
-import { ChevronDown, ChevronUp, Layers, Printer, Sparkles } from 'lucide-react';
+import { ChevronDown, ChevronUp, Layers, History, FileEdit, Eye } from 'lucide-react';
+import { CollapsibleSubMenu, SubMenuItem } from '../components/common';
 import { UnifiedPrintModal } from '../components/actions';
-import { UnifiedPrintModal } from '../components/actions';
-
-const parseObservationId = (observationId: string): number => {
-    const match = String(observationId || '').match(/(\d+)$/);
-    return match ? Number(match[1]) : 0;
-};
-
-const parseAnalyteId = (analyteId: unknown): number | null => {
-    const match = String(analyteId ?? '').match(/(\d+)$/);
-    if (!match) return null;
-    const parsed = Number(match[1]);
-    return Number.isFinite(parsed) ? parsed : null;
-};
-
-const normalizeKeyToken = (value: unknown): string => String(value ?? '').trim().toLowerCase();
-
-const getObservationCompositeKey = (obs: any): string => {
-    const analyteId = parseAnalyteId(obs?.analyteId);
-    if (analyteId !== null) {
-        return `analyte-id::${analyteId}`;
-    }
-
-    const analyteName = normalizeKeyToken(obs?.analyteName || 'unknown-analyte');
-    const unit = normalizeKeyToken(obs?.unit || 'na');
-    return `analyte-name::${analyteName}::unit::${unit}`;
-};
-
-const pickLatestObservation = (existingObs: any, candidateObs: any): any => {
-    const existingTime = existingObs?.effectiveDateTime ? new Date(existingObs.effectiveDateTime).getTime() : 0;
-    const candidateTime = candidateObs?.effectiveDateTime ? new Date(candidateObs.effectiveDateTime).getTime() : 0;
-
-    if (candidateTime !== existingTime) {
-        return candidateTime > existingTime ? candidateObs : existingObs;
-    }
-
-    return parseObservationId(candidateObs?.id) > parseObservationId(existingObs?.id) ? candidateObs : existingObs;
-};
+import { ActivityTimelineModal } from '../components/activity';
+import { EditObservationsPanel, ObservationPanelList, ReportApprovalBar } from '../components/observations';
+import {
+    parseObservationId,
+    getObservationCompositeKey,
+    pickLatestObservation,
+    inferResultType,
+    buildReportDownloadName,
+    getObservationIds,
+} from '../utils/observationHelpers';
 
 type NumericHistoryPoint = {
     value: number;
     effectiveDateTime: string;
     observationId: number;
-};
-
-const inferResultType = (obs: any): 'numeric' | 'text' | 'coded' => {
-    if (obs?.valueNumeric !== null && obs?.valueNumeric !== undefined) return 'numeric';
-    if (obs?.valueCode) return 'coded';
-    return 'text';
-};
-
-const getObservationDisplayValue = (obs: any): string => {
-    if (obs?.valueNumeric !== null && obs?.valueNumeric !== undefined) {
-        const unit = obs?.unit ? ` ${obs.unit}` : '';
-        return `${obs.valueNumeric}${unit}`;
-    }
-    if (obs?.valueString) return obs.valueString;
-    if (obs?.valueCode) return obs.valueCode;
-    return 'No value';
 };
 
 const getErrorMessage = (error: unknown, fallbackMessage: string): string => {
@@ -73,43 +31,8 @@ const getErrorMessage = (error: unknown, fallbackMessage: string): string => {
     return fallbackMessage;
 };
 
-const sanitizeFileNamePart = (value: string | null | undefined): string => {
-    const normalized = String(value ?? '').trim();
-    if (!normalized) return 'na';
-    return normalized
-        .replace(/[^a-zA-Z0-9._-]+/g, '_')
-        .replace(/_+/g, '_')
-        .replace(/^_+|_+$/g, '') || 'na';
-};
-
-const buildReportDownloadName = (
-    organizationName: string | null | undefined,
-    patientName: string | null | undefined,
-    registrationId: string | null | undefined,
-    reportType: 'regular' | 'smart'
-): string => {
-    return `${sanitizeFileNamePart(organizationName)}_${sanitizeFileNamePart(patientName)}_${sanitizeFileNamePart(registrationId)}_${reportType}.pdf`;
-};
-
 const isAccessDeniedError = (message: string): boolean => {
     return /access denied|forbidden|\b403\b/i.test(message);
-};
-
-const URINALYSIS_CODED_OPTIONS = ['Negative', 'Trace', '1+', '2+', '3+', '4+', 'Positive'];
-
-const isUrinalysisCodedObservation = (obs: any): boolean => {
-    const resultType = String(obs?.resultType || '').toLowerCase();
-    if (resultType !== 'coded') return false;
-
-    const searchable = `${obs?.testName || ''} ${obs?.analyteName || ''}`.toLowerCase();
-    return searchable.includes('urine') || searchable.includes('urinalysis');
-};
-
-const getCodedDropdownOptions = (obs: any): string[] => {
-    const currentValue = String(obs?.valueCode || '').trim();
-    if (!currentValue) return URINALYSIS_CODED_OPTIONS;
-    if (URINALYSIS_CODED_OPTIONS.includes(currentValue)) return URINALYSIS_CODED_OPTIONS;
-    return [currentValue, ...URINALYSIS_CODED_OPTIONS];
 };
 
 const ViewObservations: React.FC = () => {
@@ -117,10 +40,15 @@ const ViewObservations: React.FC = () => {
     const navigate = useNavigate();
     const { addNotification } = useNotifications();
     const serviceRequest = location.state?.serviceRequest;
+    const initialTabFromState = (location.state as { initialTab?: 'edit' | 'view' } | null)?.initialTab;
+    const [activeSubTab, setActiveSubTab] = useState<'edit' | 'view'>(
+        initialTabFromState === 'edit' ? 'edit' : 'view'
+    );
 
     const [observations, setObservations] = useState<any[]>([]);
     const [isLoading, setIsLoading] = useState(false);
     const [encounter, setEncounter] = useState<Encounter | null>(null);
+    const [isActivityOpen, setIsActivityOpen] = useState(false);
     const [reportType, setReportType] = useState<'regular' | 'smart'>('regular');
     const [organizationBranding, setOrganizationBranding] = useState<Organization | null>(null);
     const [isBrandingLoading, setIsBrandingLoading] = useState(false);
@@ -176,7 +104,40 @@ const ViewObservations: React.FC = () => {
     const canSendForVerification = hasRole('ADMIN') || hasRole('TECHNICIAN');
     const isAdminUser = hasRole('ADMIN');
     const canApproveAsDoctor = isAdminUser || hasRole('PATHOLOGIST') || hasRole('DOCTOR');
+    const isDoctorReviewRole = hasRole('PATHOLOGIST') || hasRole('DOCTOR');
     const isReportDownloadReady = Boolean(reportApprovalStatus?.reportStorageReference) || Boolean(reportApprovalStatus?.reportPdfPath);
+
+    const subMenuItems: SubMenuItem[] = [
+        {
+            id: 'edit',
+            label: 'Edit Observation',
+            icon: FileEdit,
+            description: 'Enter or edit test results and notes',
+        },
+        {
+            id: 'view',
+            label: 'View Observation',
+            icon: Eye,
+            description: 'Review results, approve, and print report',
+        },
+    ];
+
+    const handleBackToWorklist = () => {
+        if (window.history.length > 1) {
+            navigate(-1);
+        } else {
+            navigate('/entry-verify');
+        }
+    };
+
+    const handleSubTabSelect = (tabId: string) => {
+        const nextTab = tabId === 'edit' ? 'edit' : 'view';
+        setActiveSubTab(nextTab);
+        if (nextTab === 'view') {
+            loadObservations();
+            refreshReportApprovalStatus(true);
+        }
+    };
 
     useEffect(() => {
         const loadDoctorUsers = async () => {
@@ -621,11 +582,7 @@ const ViewObservations: React.FC = () => {
         }
     };
 
-    const getObservationNumericIds = (): number[] => {
-        return observations
-            .map((observation) => parseObservationId(observation.id))
-            .filter((id) => Number.isInteger(id) && id > 0);
-    };
+    const getObservationNumericIds = (): number[] => getObservationIds(observations);
 
     const handleSendForDoctorVerification = async () => {
         const observationIds = getObservationNumericIds();
@@ -742,344 +699,137 @@ const ViewObservations: React.FC = () => {
 
     return (
         <div className="w-full max-w-full space-y-6">
-            <div className="bg-white p-6 sm:p-8 rounded-xl shadow-lg border border-cyan-100 w-full">
-                {/* Collapsible Patient Header */}
-                <div className="bg-gradient-to-r from-slate-50 to-cyan-50/40 border border-slate-200 rounded-xl p-4 mb-6 transition-all">
-                    <div className="flex items-center justify-between flex-wrap gap-3">
-                        <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 rounded-full bg-gradient-to-br from-cyan-600 to-teal-600 flex items-center justify-center text-white font-bold text-base shadow-sm">
-                                {(serviceRequest.patientName || 'P')[0]?.toUpperCase()}
+            <div className="flex flex-col lg:flex-row gap-5 items-start">
+                <CollapsibleSubMenu
+                    title="Observations"
+                    items={subMenuItems}
+                    activeId={activeSubTab}
+                    onSelect={handleSubTabSelect}
+                    onBack={handleBackToWorklist}
+                    backLabel="Back"
+                    storageKey="lims_observations_submenu_collapsed"
+                />
+
+                <div className="flex-1 min-w-0 w-full bg-white p-6 sm:p-8 rounded-xl shadow-lg border border-cyan-100">
+                    {/* Collapsible Patient Header */}
+                    <div className="bg-gradient-to-r from-slate-50 to-cyan-50/40 border border-slate-200 rounded-xl p-4 mb-6 transition-all">
+                        <div className="flex items-center justify-between flex-wrap gap-3">
+                            <div className="flex items-center gap-3">
+                                <div className="w-10 h-10 rounded-full bg-gradient-to-br from-cyan-600 to-teal-600 flex items-center justify-center text-white font-bold text-base shadow-sm">
+                                    {(serviceRequest.patientName || 'P')[0]?.toUpperCase()}
+                                </div>
+                                <div>
+                                    <h2 className="text-xl font-bold text-gray-900 flex items-center gap-2">
+                                        {serviceRequest.patientName}
+                                        {encounter?.gender && (
+                                            <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-cyan-100 text-cyan-800">
+                                                {encounter.gender}{encounter?.age ? `, ${encounter.age}y` : ''}
+                                            </span>
+                                        )}
+                                    </h2>
+                                    <p className="text-xs text-gray-500 font-mono">
+                                        MRN: <span className="font-semibold text-gray-700">{encounter?.mrnId || serviceRequest.patientMrn || '-'}</span> | Order: <span className="font-semibold text-gray-700">{serviceRequest.localOrderValue || serviceRequest.id}</span>
+                                    </p>
+                                </div>
                             </div>
-                            <div>
-                                <h2 className="text-xl font-bold text-gray-900 flex items-center gap-2">
-                                    {serviceRequest.patientName}
-                                    {encounter?.gender && (
-                                        <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-cyan-100 text-cyan-800">
-                                            {encounter.gender}{encounter?.age ? `, ${encounter.age}y` : ''}
-                                        </span>
-                                    )}
-                                </h2>
-                                <p className="text-xs text-gray-500 font-mono">
-                                    MRN: <span className="font-semibold text-gray-700">{encounter?.mrnId || serviceRequest.patientMrn || '-'}</span> | Order: <span className="font-semibold text-gray-700">{serviceRequest.localOrderValue || serviceRequest.id}</span>
-                                </p>
+                            <div className="flex items-center gap-2">
+                                <button
+                                    type="button"
+                                    onClick={() => setIsActivityOpen(true)}
+                                    className="text-xs text-slate-700 hover:text-cyan-800 font-medium flex items-center gap-1.5 bg-white px-3 py-1.5 rounded-lg border border-gray-200 shadow-2xs hover:bg-gray-50 transition-all cursor-pointer"
+                                    title="View Order Activity Timeline"
+                                >
+                                    <History className="w-3.5 h-3.5 text-cyan-600" />
+                                    <span>Activity</span>
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setIsPatientInfoCollapsed(!isPatientInfoCollapsed)}
+                                    className="text-xs text-cyan-700 hover:text-cyan-900 font-medium flex items-center gap-1.5 bg-white px-3 py-1.5 rounded-lg border border-gray-200 shadow-2xs hover:bg-gray-50 transition-all cursor-pointer"
+                                >
+                                    <span>{isPatientInfoCollapsed ? 'Show Demographics' : 'Hide Demographics'}</span>
+                                    {isPatientInfoCollapsed ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronUp className="w-3.5 h-3.5" />}
+                                </button>
                             </div>
                         </div>
-                        <button
-                            type="button"
-                            onClick={() => setIsPatientInfoCollapsed(!isPatientInfoCollapsed)}
-                            className="text-xs text-cyan-700 hover:text-cyan-900 font-medium flex items-center gap-1.5 bg-white px-3 py-1.5 rounded-lg border border-gray-200 shadow-2xs hover:bg-gray-50 transition-all cursor-pointer"
-                        >
-                            <span>{isPatientInfoCollapsed ? 'Show Demographics' : 'Hide Demographics'}</span>
-                            {isPatientInfoCollapsed ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronUp className="w-3.5 h-3.5" />}
-                        </button>
-                    </div>
 
-                    {!isPatientInfoCollapsed && encounter && (
-                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-4 pt-3 border-t border-slate-200/80 text-xs">
-                            <div>
-                                <span className="text-gray-500 block">Encounter / Visit:</span>
-                                <span className="font-semibold text-gray-800 font-mono tabular-nums">{encounter.localEncounterValue || encounter.id}</span>
+                        {!isPatientInfoCollapsed && encounter && (
+                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-4 pt-3 border-t border-slate-200/80 text-xs">
+                                <div>
+                                    <span className="text-gray-500 block">Encounter / Visit:</span>
+                                    <span className="font-semibold text-gray-800 font-mono tabular-nums">{encounter.localEncounterValue || encounter.id}</span>
+                                </div>
+                                <div>
+                                    <span className="text-gray-500 block">Visit Date:</span>
+                                    <span className="font-semibold text-gray-800 font-mono tabular-nums">{encounter.createdDate ? new Date(encounter.createdDate).toLocaleDateString() : '-'}</span>
+                                </div>
+                                <div>
+                                    <span className="text-gray-500 block">Status:</span>
+                                    <span className="font-semibold text-cyan-700">{encounter.status}</span>
+                                </div>
+                                <div>
+                                    <span className="text-gray-500 block">Organization:</span>
+                                    <span className="font-semibold text-gray-800">{organizationBranding?.name || encounter.organizationName || 'Default Lab'}</span>
+                                </div>
                             </div>
-                            <div>
-                                <span className="text-gray-500 block">Visit Date:</span>
-                                <span className="font-semibold text-gray-800 font-mono tabular-nums">{encounter.createdDate ? new Date(encounter.createdDate).toLocaleDateString() : '-'}</span>
-                            </div>
-                            <div>
-                                <span className="text-gray-500 block">Status:</span>
-                                <span className="font-semibold text-cyan-700">{encounter.status}</span>
-                            </div>
-                            <div>
-                                <span className="text-gray-500 block">Organization:</span>
-                                <span className="font-semibold text-gray-800">{organizationBranding?.name || encounter.organizationName || 'Default Lab'}</span>
-                            </div>
+                        )}
+                    </div>
+                    {encounter && (
+                        <div className="mb-6 bg-slate-50 border border-slate-200 rounded-xl p-3 sm:p-4 shadow-2xs">
+                            <WorkflowStepper
+                                status={
+                                    reportApprovalStatus?.ready ? 'APPROVED' : (encounter?.status || 'IN_PROGRESS')
+                                }
+                                hasTests={true}
+                                theme="light"
+                            />
                         </div>
                     )}
-                </div>
-                {encounter && (
-                    <div className="mb-6 bg-slate-50 border border-slate-200 rounded-xl p-3 sm:p-4 shadow-2xs">
-                        <WorkflowStepper
-                            status={
-                                reportApprovalStatus?.ready ? 'APPROVED' : (encounter?.status || 'IN_PROGRESS')
-                            }
-                            hasTests={true}
-                            theme="light"
+                    {activeSubTab === 'edit' ? (
+                        <EditObservationsPanel
+                            serviceRequest={serviceRequest}
+                            isDoctorReviewRole={isDoctorReviewRole}
+                            onBack={handleBackToWorklist}
+                            onSavedAndSubmitted={() => handleSubTabSelect('view')}
+                            onSwitchToView={() => handleSubTabSelect('view')}
                         />
-                    </div>
-                )}
-                {/* Test Panels Toolbar */}
-                <div className="flex items-center justify-between flex-wrap gap-3 pb-3 border-b border-gray-200 mb-4">
-                    <div className="flex items-center gap-2.5">
-                        <h3 className="text-lg font-bold text-gray-900">Clinical Test Panels</h3>
-                        <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-cyan-100 text-cyan-800 border border-cyan-200">
-                            {groupedObservations.length} {groupedObservations.length === 1 ? 'Panel' : 'Panels'}
-                        </span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                        <button
-                            type="button"
-                            onClick={expandAllGroups}
-                            className="px-2.5 py-1 text-xs font-semibold text-cyan-700 bg-cyan-50 hover:bg-cyan-100 rounded-md border border-cyan-200 transition-colors"
-                        >
-                            Expand All
-                        </button>
-                        <button
-                            type="button"
-                            onClick={collapseAllGroups}
-                            className="px-2.5 py-1 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-md border border-slate-300 transition-colors"
-                        >
-                            Collapse All
-                        </button>
-                    </div>
-                </div>
-
-                <div className="space-y-4">
-                    {groupedObservations.map(([testName, testObservations]: [string, Array<{ obs: any; index: number }>]) => {
-                        const isCollapsed = Boolean(collapsedGroups[testName]);
-                        const filledCount = testObservations.filter(t => Boolean(t.obs.valueNumeric !== null && t.obs.valueNumeric !== undefined && t.obs.valueNumeric !== '' || t.obs.valueString || t.obs.valueCode)).length;
-
-                        return (
-                            <div key={testName} className="border border-gray-200 rounded-xl overflow-hidden shadow-xs transition-all bg-white">
-                                <div
-                                    onClick={() => toggleGroupCollapse(testName)}
-                                    className="bg-gradient-to-r from-cyan-50/80 via-teal-50/50 to-white px-4 py-3 border-b border-gray-200 flex items-center justify-between hover:bg-cyan-100/50 transition-colors cursor-pointer select-none"
-                                >
-                                    <div className="flex items-center gap-3">
-                                        <span className="w-1.5 h-6 bg-cyan-600 rounded-full"></span>
-                                        <h4 className="text-base font-bold text-cyan-950">
-                                            {testName}
-                                        </h4>
-                                        <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-white border border-cyan-200 text-cyan-800 font-mono tabular-nums">
-                                            {filledCount}/{testObservations.length} Analytes
-                                        </span>
-                                    </div>
-                                    <div className="flex items-center gap-2">
-                                        <span className="text-xs text-gray-500 font-medium">
-                                            {isCollapsed ? 'Expand panel' : 'Collapse panel'}
-                                        </span>
-                                        <button
-                                            type="button"
-                                            className="p-1 rounded-md hover:bg-gray-200/60 text-gray-600 transition-colors"
-                                            aria-label={isCollapsed ? 'Expand' : 'Collapse'}
-                                        >
-                                            {isCollapsed ? <ChevronDown className="w-4 h-4" /> : <ChevronUp className="w-4 h-4" />}
-                                        </button>
-                                    </div>
-                                </div>
-                                {!isCollapsed && (
-                                    <div className="overflow-x-auto">
-                                        <table className="min-w-full divide-y divide-gray-200">
-                                            <thead className="bg-gray-50">
-                                                <tr>
-                                                    <th className="px-4 py-2.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Analyte</th>
-                                                    <th className="px-4 py-2.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Result</th>
-                                                    <th className="px-4 py-2.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Unit</th>
-                                                    <th className="px-4 py-2.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Reference Range</th>
-                                                    <th className="px-4 py-2.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Notes</th>
-                                                    <th className="px-4 py-2.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Action</th>
-                                                </tr>
-                                            </thead>
-                                            <tbody className="bg-white divide-y divide-gray-200">
-                                                {testObservations.map(({ obs, index }) => {
-                                                    const isUrineCoded = isUrinalysisCodedObservation(obs);
-                                                    const codedOptions = isUrineCoded ? getCodedDropdownOptions(obs) : [];
-
-                                                    return (
-                                                        <tr key={obs.id || `${getObservationCompositeKey(obs)}-${index}`} className={obs.isEditing ? 'bg-cyan-50/40' : 'hover:bg-gray-50/80 transition-colors'}>
-                                                            <td className="px-4 py-2.5 font-medium text-gray-800">{obs.analyteName || '-'}</td>
-                                                            <td className="px-4 py-2.5 font-mono tabular-nums">
-                                                                {obs.isEditing ? (
-                                                                    isUrineCoded ? (
-                                                                        <div className="flex flex-col gap-1">
-                                                                            <input
-                                                                                type="text"
-                                                                                list={`urine-coded-options-${index}`}
-                                                                                value={obs.valueCode ?? ''}
-                                                                                onChange={(e) => handleValueChange(index, e.target.value)}
-                                                                                placeholder="Select or type value"
-                                                                                className="w-40 px-2 py-1 border-2 border-gray-300 rounded-md shadow-sm focus:ring-2 focus:ring-cyan-500"
-                                                                            />
-                                                                            <datalist id={`urine-coded-options-${index}`}>
-                                                                                {codedOptions.map((option) => (
-                                                                                    <option key={option} value={option} />
-                                                                                ))}
-                                                                            </datalist>
-                                                                            <p className="text-[11px] text-gray-500">Suggested values shown - you can also type a custom value.</p>
-                                                                        </div>
-                                                                    ) : (
-                                                                        <input
-                                                                            type={obs.resultType === 'numeric' ? 'number' : 'text'}
-                                                                            value={obs.resultType === 'numeric' ? (obs.valueNumeric ?? '') : (obs.valueString ?? obs.valueCode ?? '')}
-                                                                            onChange={(e) => handleValueChange(index, e.target.value)}
-                                                                            step={obs.resultType === 'numeric' ? 'any' : undefined}
-                                                                            className="w-40 px-2 py-1 border-2 border-gray-300 rounded-md shadow-sm focus:ring-2 focus:ring-cyan-500"
-                                                                        />
-                                                                    )
-                                                                ) : (
-                                                                    <span className="text-gray-800 font-semibold">{getObservationDisplayValue(obs)}</span>
-                                                                )}
-                                                            </td>
-                                                            <td className="px-4 py-2.5 text-sm text-gray-700 font-mono">{obs.unit || '-'}</td>
-                                                            <td className="px-4 py-2.5 text-sm text-gray-600 font-mono tabular-nums">{obs.referenceRange || '-'}</td>
-                                                            <td className="px-4 py-2.5">
-                                                                {obs.isEditing ? (
-                                                                    <textarea
-                                                                        value={obs.comments || ''}
-                                                                        onChange={(e) => handleCommentsChange(index, e.target.value)}
-                                                                        rows={2}
-                                                                        placeholder="Add comments..."
-                                                                        className="w-full min-w-[220px] px-2 py-1 border-2 border-gray-300 rounded-md shadow-sm focus:ring-2 focus:ring-cyan-500 text-sm"
-                                                                    />
-                                                                ) : (
-                                                                    <span className="text-sm text-gray-700 italic">{obs.comments || '-'}</span>
-                                                                )}
-                                                            </td>
-                                                            <td className="px-4 py-2.5">
-                                                                {obs.isEditing ? (
-                                                                    <button
-                                                                        onClick={() => handleSave(index)}
-                                                                        disabled={isLoading || reportApprovalStatus?.ready}
-                                                                        className="px-3 py-1 bg-green-500 text-white text-sm font-semibold rounded-lg hover:bg-green-600 disabled:opacity-50"
-                                                                    >
-                                                                        {isLoading ? 'Saving...' : 'Save'}
-                                                                    </button>
-                                                                ) : (
-                                                                    <button
-                                                                        onClick={() => toggleEditMode(index)}
-                                                                        disabled={reportApprovalStatus?.ready}
-                                                                        className="px-3 py-1 bg-blue-500 text-white text-sm font-semibold rounded-lg hover:bg-blue-600 disabled:opacity-50 disabled:bg-gray-400"
-                                                                    >
-                                                                        {reportApprovalStatus?.ready ? 'Locked' : 'Edit'}
-                                                                    </button>
-                                                                )}
-                                                            </td>
-                                                        </tr>
-                                                    );
-                                                })}
-                                            </tbody>
-                                        </table>
-                                    </div>
-                                )}
-                            </div>
-                        );
-                    })}
-                </div>
-                <div className="mt-8 space-y-4">
-                    <div className="rounded-xl border border-gray-200 bg-white p-4">
-                        <div className="flex items-center justify-between">
-                            <div>
-                                <p className="text-sm font-semibold text-gray-800">Doctor Approval Status</p>
-                                <p className="text-xs text-gray-600 mt-1">Report generation is allowed only after doctor verification and approval.</p>
-                            </div>
-                            <button
-                                type="button"
-                                onClick={() => refreshReportApprovalStatus(false)}
-                                disabled={isApprovalChecking}
-                                className="px-3 py-1.5 text-xs rounded-md bg-gray-100 hover:bg-gray-200 disabled:opacity-60"
-                            >
-                                {isApprovalChecking ? 'Checking...' : 'Refresh'}
-                            </button>
-                        </div>
-                        <div className="mt-3">
-                            {reportApprovalStatus ? (
-                                <div className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold ${reportApprovalStatus.ready ? 'bg-indigo-100 text-indigo-800 border border-indigo-200' : 'bg-amber-100 text-amber-800 border border-amber-200'}`}>
-                                    {reportApprovalStatus.ready ? 'Clinically Locked (Approved)' : 'Approval Pending'}
-                                </div>
-                            ) : (
-                                <div className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-700 border border-gray-200">
-                                    Status unavailable
-                                </div>
-                            )}
-                            <p className="text-xs text-gray-600 mt-2">{reportApprovalStatus?.message || 'Approval check has not been run yet.'}</p>
-                            {reportApprovalStatus?.approvedDoctorName && (
-                                <p className="text-xs text-gray-700 mt-1">
-                                    Approved by: <span className="font-semibold">{reportApprovalStatus.approvedDoctorName}</span>
-                                    {reportApprovalStatus.approvedAt ? ` on ${new Date(reportApprovalStatus.approvedAt).toLocaleString()}` : ''}
-                                </p>
-                            )}
-                            <div className="mt-3 flex flex-wrap gap-2">
-                                {canSendForVerification && (
-                                    <button
-                                        type="button"
-                                        onClick={handleSendForDoctorVerification}
-                                        disabled={isSubmittingForVerification || observations.length === 0}
-                                        className="px-3 py-1.5 text-xs rounded-md bg-cyan-600 text-white hover:bg-cyan-700 disabled:opacity-60"
-                                    >
-                                        {isSubmittingForVerification ? 'Sending...' : 'Send for Doctor Verification'}
-                                    </button>
-                                )}
-                                {canApproveAsDoctor && (
-                                    <div className="flex flex-col gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3 min-w-[280px]">
-                                        {isAdminUser && (
-                                            <div>
-                                                <label className="block text-[10px] font-black uppercase tracking-widest text-emerald-700 mb-1">
-                                                    Approve as Doctor
-                                                </label>
-                                                <select
-                                                    value={selectedApprovingPractitionerId}
-                                                    onChange={(e) => setSelectedApprovingPractitionerId(e.target.value)}
-                                                    className="w-full rounded-md border border-emerald-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 shadow-sm focus:border-emerald-400 focus:outline-none"
-                                                >
-                                                    {doctorUsers.length === 0 ? (
-                                                        <option value="">No doctors available</option>
-                                                    ) : (
-                                                        doctorUsers.map((doctor) => {
-                                                            const doctorName = `${doctor.practitionerFirstName || ''} ${doctor.practitionerLastName || ''}`.trim() || doctor.username;
-                                                            const doctorPractitionerId = String(doctor.practitionerId ?? doctor.id);
-                                                            return (
-                                                                <option key={doctor.id} value={doctorPractitionerId}>
-                                                                    {doctorName}
-                                                                </option>
-                                                            );
-                                                        })
-                                                    )}
-                                                </select>
-                                            </div>
-                                        )}
-                                        <button
-                                            type="button"
-                                            onClick={handleDoctorApprove}
-                                            disabled={isApprovingAsDoctor || observations.length === 0 || (isAdminUser && doctorUsers.length === 0)}
-                                            className="px-3 py-1.5 text-xs rounded-md bg-green-600 text-white hover:bg-green-700 disabled:opacity-60"
-                                        >
-                                            {isApprovingAsDoctor ? 'Approving...' : 'Approve as Doctor'}
-                                        </button>
-                                    </div>
-                                )}
-                            </div>
-                        </div>
-                    </div>
-
-                    <div className="text-center space-y-3 pt-2">
-                        <div className="flex flex-wrap gap-3 justify-center">
-                            <button
-                                onClick={() => navigate(-1)}
-                                className="px-8 py-3 bg-gray-500 text-white font-semibold rounded-lg shadow-md hover:bg-gray-600 transition-all hover:shadow-lg cursor-pointer"
-                            >
-                                Back
-                            </button>
-                            <button
-                                onClick={() => handlePrint('regular', true)}
-                                disabled={isBrandingLoading || !encounter || isApprovalChecking}
-                                title={!encounter ? 'Encounter details are required for printing' : 'Open Regular Report print preview'}
-                                className="px-8 py-3 bg-gradient-to-r from-cyan-500 to-teal-600 text-white font-semibold rounded-lg shadow-md hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed transition-all hover:from-cyan-600 hover:to-teal-700 flex items-center gap-2 cursor-pointer"
-                            >
-                                <Printer className="w-4 h-4" />
-                                <span>{isBrandingLoading ? 'Preparing...' : 'Regular Report'}</span>
-                            </button>
-                            <button
-                                onClick={() => handlePrint('smart', true)}
-                                disabled={isBrandingLoading || !encounter || isApprovalChecking}
-                                title={!encounter ? 'Encounter details are required for printing' : 'Open AI Smart Report print preview'}
-                                className="px-8 py-3 bg-gradient-to-r from-purple-500 to-indigo-600 text-white font-semibold rounded-lg shadow-md hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed transition-all hover:from-purple-600 hover:to-indigo-700 flex items-center gap-2 cursor-pointer"
-                            >
-                                <Sparkles className="w-4 h-4" />
-                                <span>{isBrandingLoading ? 'Preparing...' : 'Smart Report'}</span>
-                            </button>
-                        </div>
-                        <p className="text-xs text-slate-500">
-                            Both options open the unified print preview where you can switch between <strong>With Header</strong> and <strong>Pre-printed Pad</strong> before printing.
-                        </p>
-                    </div>
+                    ) : (
+                        <>
+                            <ObservationPanelList
+                                groupedObservations={groupedObservations}
+                                collapsedGroups={collapsedGroups}
+                                isLoading={isLoading}
+                                isReportLocked={Boolean(reportApprovalStatus?.ready)}
+                                onToggleGroupCollapse={toggleGroupCollapse}
+                                onExpandAll={expandAllGroups}
+                                onCollapseAll={collapseAllGroups}
+                                onValueChange={handleValueChange}
+                                onCommentsChange={handleCommentsChange}
+                                onSave={handleSave}
+                                onToggleEditMode={toggleEditMode}
+                            />
+                            <ReportApprovalBar
+                                reportApprovalStatus={reportApprovalStatus}
+                                isApprovalChecking={isApprovalChecking}
+                                isSubmittingForVerification={isSubmittingForVerification}
+                                isApprovingAsDoctor={isApprovingAsDoctor}
+                                isBrandingLoading={isBrandingLoading}
+                                canSendForVerification={canSendForVerification}
+                                canApproveAsDoctor={canApproveAsDoctor}
+                                isAdminUser={isAdminUser}
+                                observationsCount={observations.length}
+                                doctorUsers={doctorUsers}
+                                selectedApprovingPractitionerId={selectedApprovingPractitionerId}
+                                encounter={encounter}
+                                onChangeDoctorId={setSelectedApprovingPractitionerId}
+                                onRefreshStatus={() => refreshReportApprovalStatus(false)}
+                                onSendForVerification={handleSendForDoctorVerification}
+                                onDoctorApprove={handleDoctorApprove}
+                                onBack={handleBackToWorklist}
+                                onPrint={(type) => handlePrint(type, true)}
+                            />
+                        </>
+                    )}
                 </div>
             </div>
 
@@ -1100,6 +850,13 @@ const ViewObservations: React.FC = () => {
                 )}
                 onToggleReportHeader={handleTogglePreviewHeader}
                 defaultIncludeHeader={true}
+            />
+            <ActivityTimelineModal
+                isOpen={isActivityOpen}
+                onClose={() => setIsActivityOpen(false)}
+                entityType="ServiceRequest"
+                entityId={serviceRequest.id}
+                title={`Order ${serviceRequest.localOrderValue || serviceRequest.id} Activity`}
             />
         </div>
     );

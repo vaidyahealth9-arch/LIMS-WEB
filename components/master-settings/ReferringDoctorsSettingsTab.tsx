@@ -4,6 +4,8 @@ import { getReferringDoctors, createReferringDoctor, updateReferringDoctor, dele
 import { useNotifications } from '../../services/NotificationContext';
 import DataTable, { DataTableColumn } from '../common/DataTable';
 import ReferringDoctorLedgerModal from './ReferringDoctorLedgerModal';
+import { ReferringDoctorFormModal } from './ReferringDoctorFormModal';
+import { formatINR } from '../../utils/formatters';
 import {
     Users,
     Plus,
@@ -25,9 +27,6 @@ interface ReferringDoctorsSettingsTabProps {
 type PeriodPreset = 'ALL' | 'THIS_MONTH' | 'LAST_MONTH' | 'LAST_30_DAYS' | 'CUSTOM';
 
 const toIsoDate = (d: Date) => d.toISOString().slice(0, 10);
-
-const formatINR = (value?: number) =>
-    `₹${Number(value || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 const computePresetDates = (preset: PeriodPreset): { from?: string; to?: string } => {
     const now = new Date();
@@ -524,132 +523,15 @@ export const ReferringDoctorsSettingsTab: React.FC<ReferringDoctorsSettingsTabPr
                 }
             />
 
-            {/* Add / Edit Doctor Modal */}
-            {isModalOpen && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs">
-                    <div className="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-slate-200 overflow-hidden">
-                        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50/50">
-                            <div className="flex items-center gap-2">
-                                <Users className="w-5 h-5 text-cyan-600" />
-                                <h4 className="text-sm font-bold text-slate-900">
-                                    {isEditMode ? `Edit Doctor (${form.doctorName})` : 'Register Referring Practitioner'}
-                                </h4>
-                            </div>
-                            <button
-                                type="button"
-                                onClick={() => setIsModalOpen(false)}
-                                className="text-slate-400 hover:text-slate-600 p-1 rounded-lg"
-                            >
-                                ✕
-                            </button>
-                        </div>
-
-                        <form onSubmit={handleSaveDoctor} className="p-6 space-y-4">
-                            <div>
-                                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                                    Doctor Full Name <span className="text-red-500">*</span>
-                                </label>
-                                <input
-                                    type="text"
-                                    required
-                                    placeholder="e.g. Dr. Ramesh Kumar, MBBS, MD"
-                                    value={form.doctorName}
-                                    onChange={(e) => setForm({ ...form, doctorName: e.target.value })}
-                                    className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:border-cyan-500 outline-none"
-                                />
-                            </div>
-
-                            <div>
-                                <label className="block text-xs font-semibold text-slate-700 mb-1">Hospital / Clinic / Nursing Home</label>
-                                <input
-                                    type="text"
-                                    placeholder="e.g. City Health Clinic"
-                                    value={form.clinicName}
-                                    onChange={(e) => setForm({ ...form, clinicName: e.target.value })}
-                                    className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:border-cyan-500 outline-none"
-                                />
-                            </div>
-
-                            <div className="grid grid-cols-2 gap-3">
-                                <div>
-                                    <label className="block text-xs font-semibold text-slate-700 mb-1">Contact Phone</label>
-                                    <input
-                                        type="text"
-                                        placeholder="+91 98765 43210"
-                                        value={form.contactPhone}
-                                        onChange={(e) => setForm({ ...form, contactPhone: e.target.value })}
-                                        className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:border-cyan-500 outline-none"
-                                    />
-                                </div>
-                                <div>
-                                    <label className="block text-xs font-semibold text-slate-700 mb-1">MCI / SMC Reg. No.</label>
-                                    <input
-                                        type="text"
-                                        placeholder="KMC-12345"
-                                        value={form.mciRegNo}
-                                        onChange={(e) => setForm({ ...form, mciRegNo: e.target.value })}
-                                        className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:border-cyan-500 outline-none font-mono"
-                                    />
-                                </div>
-                            </div>
-
-                            <div className="grid grid-cols-2 gap-3">
-                                <div>
-                                    <label className="block text-xs font-semibold text-slate-700 mb-1">Contact Email</label>
-                                    <input
-                                        type="email"
-                                        placeholder="dr.ramesh@clinic.com"
-                                        value={form.contactEmail}
-                                        onChange={(e) => setForm({ ...form, contactEmail: e.target.value })}
-                                        className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:border-cyan-500 outline-none"
-                                    />
-                                </div>
-                                <div>
-                                    <label className="block text-xs font-semibold text-slate-700 mb-1">Commission Rate (%)</label>
-                                    <input
-                                        type="number"
-                                        min="0"
-                                        max="100"
-                                        placeholder="15"
-                                        value={form.commissionPercent}
-                                        onChange={(e) => setForm({ ...form, commissionPercent: Number(e.target.value) })}
-                                        className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:border-cyan-500 outline-none font-bold text-emerald-700"
-                                    />
-                                </div>
-                            </div>
-
-                            <div className="pt-3 flex items-center justify-between border-t border-slate-100">
-                                <label className="flex items-center gap-2 cursor-pointer text-xs text-slate-700 font-medium">
-                                    <input
-                                        type="checkbox"
-                                        checked={form.isActive}
-                                        onChange={(e) => setForm({ ...form, isActive: e.target.checked })}
-                                        className="rounded text-cyan-600"
-                                    />
-                                    Active Referral Partner
-                                </label>
-
-                                <div className="flex gap-2">
-                                    <button
-                                        type="button"
-                                        onClick={() => setIsModalOpen(false)}
-                                        className="px-4 py-2 text-xs font-semibold text-slate-600 bg-slate-100 rounded-xl hover:bg-slate-200 transition-colors"
-                                    >
-                                        Cancel
-                                    </button>
-                                    <button
-                                        type="submit"
-                                        disabled={isSubmitting}
-                                        className="px-5 py-2 text-xs font-semibold text-white bg-cyan-600 rounded-xl hover:bg-cyan-700 disabled:opacity-50 transition-colors shadow-sm"
-                                    >
-                                        {isSubmitting ? 'Saving...' : isEditMode ? 'Update Doctor' : 'Register Doctor'}
-                                    </button>
-                                </div>
-                            </div>
-                        </form>
-                    </div>
-                </div>
-            )}
+            <ReferringDoctorFormModal
+                isOpen={isModalOpen}
+                isEditMode={isEditMode}
+                isSubmitting={isSubmitting}
+                form={form}
+                onChange={setForm}
+                onSubmit={handleSaveDoctor}
+                onClose={() => setIsModalOpen(false)}
+            />
             {/* Referral Ledger & Payout Modal */}
             {ledgerDoctor && (
                 <ReferringDoctorLedgerModal

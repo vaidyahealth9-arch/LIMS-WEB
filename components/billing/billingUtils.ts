@@ -9,6 +9,14 @@ export interface NormalizedInvoiceItem {
     total: number;
 }
 
+export interface NormalizedPaymentEntry {
+    receiptNumber: string;
+    amount: number;
+    paymentMethod: string;
+    formattedDate: string;
+    formattedTime: string;
+}
+
 export interface NormalizedInvoiceData {
     orgName: string;
     orgType: string;
@@ -35,6 +43,7 @@ export interface NormalizedInvoiceData {
     dueAmount: number;
     paymentMode: string;
     billStatus: string;
+    payments: NormalizedPaymentEntry[];
 }
 
 export const roundTo2 = (value: number): number =>
@@ -108,7 +117,7 @@ export function normalizeInvoiceBill(
         }));
     } else if (bill.serviceRequests && Array.isArray(bill.serviceRequests) && bill.serviceRequests.length > 0) {
         items = bill.serviceRequests.flatMap((sr: any) =>
-            (sr.tests || []).map((t: any) => ({
+            (sr.requestedTests || sr.tests || []).map((t: any) => ({
                 description: t.testName || t.name || 'Diagnostic Test',
                 sampleType: sr.specimenTypeName || t.specimenTypeName,
                 quantity: 1,
@@ -153,7 +162,30 @@ export function normalizeInvoiceBill(
     const netPayable = Number(bill.netAmount || totalGross - discountAmount);
     const paidAmount = Number(bill.paidAmount || 0);
     const dueAmount = Math.max(0, netPayable - paidAmount);
-    const paymentMode = (bill.paymentMethod || bill.mode || 'CASH').toUpperCase();
+    const rawPayments: any[] = Array.isArray(bill.payments) ? bill.payments : [];
+    const payments: NormalizedPaymentEntry[] = rawPayments.map((p: any, idx: number) => {
+        const pDate = p?.paymentDate ? new Date(p.paymentDate) : parsedDate;
+        return {
+            receiptNumber: p?.receiptNumber || `${invoiceNumber}-P${idx + 1}`,
+            amount: Number(p?.amount || 0),
+            paymentMethod: String(p?.paymentMethod || 'CASH').toUpperCase(),
+            formattedDate: pDate.toLocaleDateString('en-IN', {
+                day: '2-digit',
+                month: 'short',
+                year: 'numeric',
+            }),
+            formattedTime: pDate.toLocaleTimeString('en-IN', {
+                hour: '2-digit',
+                minute: '2-digit',
+            }),
+        };
+    });
+
+    const distinctModes = Array.from(new Set(payments.map((p) => p.paymentMethod).filter(Boolean)));
+    const paymentMode =
+        distinctModes.length > 1
+            ? distinctModes.join(' + ')
+            : distinctModes[0] || (bill.paymentMethod || bill.mode || 'CASH').toUpperCase();
     const billStatus =
         bill.status || (dueAmount <= 0 ? 'PAID' : paidAmount > 0 ? 'PARTIALLY_PAID' : 'UNPAID');
 
@@ -183,5 +215,6 @@ export function normalizeInvoiceBill(
         dueAmount,
         paymentMode,
         billStatus,
+        payments,
     };
 }

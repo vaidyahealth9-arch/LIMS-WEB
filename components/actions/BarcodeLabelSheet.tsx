@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { generateCode128SvgString } from '../../utils/barcodeUtils';
+import { generateCode128SvgString, getBarcodeImageDataUri } from '../../utils/barcodeUtils';
 import type { BarcodeItem } from './UnifiedPrintModal';
 
 export type BarcodePrintMode = 'roll' | 'desmat48';
@@ -13,24 +13,24 @@ export const ROLL_PRESET_SPECS: Record<
         label: '50 × 25 mm',
         widthMm: 50,
         heightMm: 25,
-        barHeight: 30,
-        moduleWidth: 1.15,
+        barHeight: 40,
+        moduleWidth: 1.25,
         desc: 'Standard blood tubes & serum vials',
     },
     '38x25': {
         label: '38 × 25 mm',
         widthMm: 38,
         heightMm: 25,
-        barHeight: 26,
-        moduleWidth: 0.95,
+        barHeight: 36,
+        moduleWidth: 1.05,
         desc: 'Compact micro-vials & cryo tubes',
     },
     '50x38': {
         label: '50 × 38 mm',
         widthMm: 50,
         heightMm: 38,
-        barHeight: 46,
-        moduleWidth: 1.25,
+        barHeight: 64,
+        moduleWidth: 1.35,
         desc: 'Large specimen jars & file labels',
     },
 };
@@ -52,18 +52,28 @@ const StickerCard: React.FC<StickerCardProps> = ({
     moduleWidth,
     className = '',
 }) => {
+    const barcodeImageSrc = useMemo(() => getBarcodeImageDataUri(item.barcode), [item.barcode]);
+
     const svgHtml = useMemo(
         () =>
-            generateCode128SvgString(item.barcode, {
-                height: barHeight,
-                width: moduleWidth,
-                lineColor: '#000000',
-            }),
-        [item.barcode, barHeight, moduleWidth]
+            barcodeImageSrc
+                ? ''
+                : generateCode128SvgString(item.barcode, {
+                      height: barHeight,
+                      width: moduleWidth,
+                      lineColor: '#000000',
+                  }),
+        [barcodeImageSrc, item.barcode, barHeight, moduleWidth]
     );
 
+    const displayCode = barcodeImageSrc ? (item.specimenLabel || '').trim() : (item.barcode || '').trim();
     const isCompactWidth = widthMm <= 40;
     const isTall = heightMm >= 35;
+    const imgHeightMm = isTall
+        ? displayCode ? 19 : 22
+        : heightMm >= 25
+        ? displayCode ? 11 : 13.5
+        : displayCode ? 10.5 : 13;
 
     return (
         <div
@@ -93,19 +103,33 @@ const StickerCard: React.FC<StickerCardProps> = ({
                 </span>
             </div>
 
-            {/* Center: Crisp Code128 Vector SVG + Barcode Value */}
+            {/* Center: Crisp Barcode (Backend PNG or Code128 Vector SVG) + Human-Readable Code */}
             <div className="flex flex-col items-center justify-center my-auto py-[0.3mm] w-full overflow-hidden">
-                <div
-                    className="w-full flex items-center justify-center overflow-hidden"
-                    dangerouslySetInnerHTML={{ __html: svgHtml }}
-                />
-                <span
-                    className={`font-mono font-bold tracking-[0.8px] leading-none text-black mt-[0.5mm] truncate max-w-full ${
-                        isCompactWidth ? 'text-[6pt]' : 'text-[7pt]'
-                    }`}
-                >
-                    {item.barcode}
-                </span>
+                {barcodeImageSrc ? (
+                    <img
+                        src={barcodeImageSrc}
+                        alt={item.testName || 'Specimen Barcode'}
+                        className="w-full max-w-full object-contain block mx-auto"
+                        style={{
+                            height: `${imgHeightMm}mm`,
+                            imageRendering: 'pixelated',
+                        }}
+                    />
+                ) : (
+                    <div
+                        className="w-full flex items-center justify-center overflow-hidden"
+                        dangerouslySetInnerHTML={{ __html: svgHtml }}
+                    />
+                )}
+                {displayCode && (
+                    <span
+                        className={`font-mono font-bold tracking-[0.8px] leading-none text-black mt-[0.5mm] truncate max-w-full ${
+                            isCompactWidth ? 'text-[6pt]' : 'text-[7pt]'
+                        }`}
+                    >
+                        {displayCode}
+                    </span>
+                )}
             </div>
 
             {/* Bottom Row: High-Contrast Specimen Type Badge + Test Name */}
@@ -179,8 +203,8 @@ export const BarcodeLabelSheet: React.FC<BarcodeLabelSheetProps> = ({
                             item={item}
                             widthMm={48.5}
                             heightMm={24}
-                            barHeight={24}
-                            moduleWidth={1.05}
+                            barHeight={38}
+                            moduleWidth={1.15}
                             className="print-desmat48-slot border border-dashed border-slate-300"
                         />
                     ) : (

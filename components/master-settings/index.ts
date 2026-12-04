@@ -1,0 +1,11 @@
+export { default as AnalytesSettingsTab } from './AnalytesSettingsTab';
+export { default as BranchesSettingsTab } from './BranchesSettingsTab';
+export { default as BrandingSettingsTab } from './BrandingSettingsTab';
+export { default as CatalogSettingsTab } from './CatalogSettingsTab';
+export { default as InterpretationRulesModal } from './InterpretationRulesModal';
+export { default as PackagesSettingsTab } from './PackagesSettingsTab';
+export { default as RateCardsSettingsTab } from './RateCardsSettingsTab';
+export { default as ReferenceRangesModal } from './ReferenceRangesModal';
+export { default as ReferringDoctorLedgerModal } from './ReferringDoctorLedgerModal';
+export { default as ReferringDoctorsSettingsTab } from './ReferringDoctorsSettingsTab';
+export { default as UsersSettingsTab } from './UsersSettingsTab';
