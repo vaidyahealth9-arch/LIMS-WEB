@@ -1,6 +1,7 @@
 import React, { KeyboardEvent } from 'react';
 import type { PatientRegistrationResponse } from '../../types';
 import type { SearchFilter, SearchHistory } from './constants';
+import { Pagination } from '../common';
 
 interface PatientSearchPanelProps {
     searchQuery: string;
@@ -180,29 +181,12 @@ export const PatientSearchPanel: React.FC<PatientSearchPanelProps> = ({
                             </li>
                         ))}
                     </ul>
-                    {totalPages > 1 && (
-                        <div className="flex justify-between items-center px-3 py-2 border-t border-gray-100 bg-gray-50 text-xs">
-                            <button
-                                type="button"
-                                onClick={onPreviousPage}
-                                disabled={currentPage === 1}
-                                className="px-3 py-1 font-semibold text-cyan-700 bg-white border border-cyan-200 rounded-md hover:bg-cyan-50 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-                            >
-                                Previous
-                            </button>
-                            <span className="text-gray-600 font-medium">
-                                Page {currentPage} of {totalPages}
-                            </span>
-                            <button
-                                type="button"
-                                onClick={onNextPage}
-                                disabled={currentPage === totalPages}
-                                className="px-3 py-1 font-semibold text-cyan-700 bg-white border border-cyan-200 rounded-md hover:bg-cyan-50 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-                            >
-                                Next
-                            </button>
-                        </div>
-                    )}
+                    <Pagination
+                        currentPage={currentPage}
+                        totalPages={totalPages}
+                        onPageChange={(newPage) => (newPage > currentPage ? onNextPage() : onPreviousPage())}
+                        className="bg-gray-50"
+                    />
                 </div>
             )}
         </div>

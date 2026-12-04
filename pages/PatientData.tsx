@@ -3,13 +3,11 @@ import { Download, Search, RotateCcw, Users, FileSpreadsheet } from 'lucide-reac
 import { exportPatientData, previewPatientData, type PatientExportRow } from '../services/api';
 import { useNotifications } from '../services/NotificationContext';
 import DataTable, { type DataTableColumn } from '../components/common/DataTable';
+import { Pagination, DateRangePicker } from '../components/common';
+import { formatINR } from '../utils/formatters';
 
 const PAGE_SIZE = 10;
-
-const formatCurrency = (amount: number | undefined): string => {
-    const num = Number(amount ?? 0);
-    return `Rs. ${(Number.isFinite(num) ? num : 0).toFixed(2)}`;
-};
+const formatCurrency = formatINR;
 
 const PatientData: React.FC = () => {
     const { addNotification } = useNotifications();
@@ -240,29 +238,19 @@ const PatientData: React.FC = () => {
                         </div>
                     </div>
 
-                    <div className="md:col-span-3">
-                        <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">Registered From</label>
-                        <input
-                            type="date"
-                            value={startDate}
-                            onChange={(e) => {
-                                setStartDate(e.target.value);
+                    <div className="md:col-span-6">
+                        <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">Registered Date Range</label>
+                        <DateRangePicker
+                            startDate={startDate}
+                            endDate={endDate}
+                            onStartDateChange={(val) => {
+                                setStartDate(val);
                                 setPage(0);
                             }}
-                            className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500"
-                        />
-                    </div>
-
-                    <div className="md:col-span-3">
-                        <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">Registered To</label>
-                        <input
-                            type="date"
-                            value={endDate}
-                            onChange={(e) => {
-                                setEndDate(e.target.value);
+                            onEndDateChange={(val) => {
+                                setEndDate(val);
                                 setPage(0);
                             }}
-                            className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500"
                         />
                     </div>
 
@@ -321,29 +309,12 @@ const PatientData: React.FC = () => {
             />
 
             {/* Pagination */}
-            {totalPages > 1 && (
-                <div className="flex items-center justify-between px-2">
-                    <button
-                        type="button"
-                        onClick={() => setPage((p) => Math.max(0, p - 1))}
-                        disabled={page === 0 || isLoadingPreview}
-                        className="px-4 py-2 text-xs font-semibold text-cyan-700 bg-white border border-cyan-200 rounded-lg hover:bg-cyan-50 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-                    >
-                        Previous
-                    </button>
-                    <span className="text-xs font-medium text-slate-600">
-                        Page <strong className="text-cyan-700">{page + 1}</strong> of <strong>{totalPages}</strong>
-                    </span>
-                    <button
-                        type="button"
-                        onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}
-                        disabled={page + 1 >= totalPages || isLoadingPreview}
-                        className="px-4 py-2 text-xs font-semibold text-cyan-700 bg-white border border-cyan-200 rounded-lg hover:bg-cyan-50 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-                    >
-                        Next
-                    </button>
-                </div>
-            )}
+            <Pagination
+                currentPage={page + 1}
+                totalPages={totalPages}
+                onPageChange={(newPage) => setPage(newPage - 1)}
+                className="rounded-xl border border-slate-200"
+            />
         </div>
     );
 };

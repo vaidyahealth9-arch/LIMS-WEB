@@ -464,17 +464,57 @@ export interface TestCatalogImportResponse {
     results: TestCatalogImportItemResult[];
 }
 
+export type DashboardTimescale = 1 | 7 | 30 | 90;
+
 export interface DashboardWeeklyRevenueItem {
     date: string;
     revenue: number;
+    collected?: number;
+    billCount?: number;
+}
+
+export interface DashboardWorklistItem {
+    id: number;
+    orderCode: string;
+    patientName: string;
+    patientMrn: string;
+    priority: string;
+    status: string;
+    orderDate: string;
+    testCount: number;
+}
+
+export interface DashboardTopReferrer {
+    doctorName: string;
+    clinicName?: string;
+    billCount: number;
+    totalRevenue: number;
+}
+
+export interface DashboardTopTest {
+    testName: string;
+    orderCount: number;
 }
 
 export interface DashboardData {
     newPatientsToday: number;
+    totalPatients?: number;
     revenueToday: number;
+    collectedToday?: number;
     pendingServiceRequests: number;
+    urgentPendingCount?: number;
+    completedToday?: number;
     weeklyRevenue: DashboardWeeklyRevenueItem[];
     averageTat: number;
+    totalBilled?: number;
+    totalCollected?: number;
+    pendingDues?: number;
+    collectionEfficiencyPct?: number;
+    invoicesCount?: number;
+    pendingInvoicesCount?: number;
+    recentWorklist?: DashboardWorklistItem[];
+    topReferrers?: DashboardTopReferrer[];
+    topTests?: DashboardTopTest[];
 }
 
 

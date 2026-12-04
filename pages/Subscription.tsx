@@ -3,47 +3,16 @@ import { AlertCircle, Check, Zap, Users, BarChart3, Shield, Clock, CreditCard, X
 import { useAuth } from '../services/AuthContext';
 import { useNotifications } from '../services/NotificationContext';
 import { useSubscription } from '../services/SubscriptionContext';
-
-interface SubscriptionPlan {
-    id: number;
-    planName: string;
-    price: number;
-    discountedPrice: number;
-    discountPercentage: number;
-    trialDays: number;
-    description: string;
-    isActive: boolean;
-    maxUsers: number;
-    maxTestsPerMonth: number;
-    maxReports: number;
-    includesAdvancedAnalytics: boolean;
-    includesCustomBranding: boolean;
-    includesApiAccess: boolean;
-    includesPrioritySupport: boolean;
-}
-
-interface Subscription {
-    id: number;
-    status: string;
-    planName: string;
-    monthlyAmount: number;
-    discountedAmount: number;
-    trialEndDate: string;
-    currentCycleEnd: string;
-}
-
-interface SubscriptionSummary {
-    isOnTrial: boolean;
-    hasUsedTrial?: boolean;
-    hasActiveSubscription: boolean;
-    currentPlanName: string;
-    monthlyAmount: number;
-    discountedAmount: number;
-    status: string;
-    daysRemainingInTrial: number;
-    daysUntilNextBilling: number;
-    nextBillingDate: string;
-}
+import {
+    getSubscriptionPlans,
+    getOrganizationSubscriptionSummary,
+    getOrganizationSubscription,
+    initiateSubscription,
+    confirmSubscriptionPayment,
+    type SubscriptionPlan,
+    type SubscriptionDetails,
+    type SubscriptionSummary,
+} from '../services/subscriptionApi';
 
 // Fix #7: Contact info collected from user before initiating payment
 interface ContactInfo {
@@ -70,7 +39,7 @@ const Subscription: React.FC = () => {
     const { addNotification } = useNotifications();
     const { isSubscribed, remainingTime, refreshSubscription } = useSubscription();
     const [plans, setPlans] = useState<SubscriptionPlan[]>([]);
-    const [currentSubscription, setCurrentSubscription] = useState<Subscription | null>(null);
+    const [currentSubscription, setCurrentSubscription] = useState<SubscriptionDetails | null>(null);
     const [subscriptionSummary, setSubscriptionSummary] = useState<SubscriptionSummary | null>(null);
     const [loading, setLoading] = useState(true);
     const [processingPayment, setProcessingPayment] = useState(false);
@@ -88,14 +57,8 @@ const Subscription: React.FC = () => {
 
     const fetchPlans = async () => {
         try {
-            const token = localStorage.getItem('token');
-            const response = await fetch('/api/subscriptions/plans', {
-                headers: { 'Authorization': `Bearer ${token}` }
-            });
-            if (response.ok) {
-                const data = await response.json();
-                setPlans(data);
-            }
+            const data = await getSubscriptionPlans();
+            setPlans(data);
         } catch (error) {
             console.error('Error fetching plans:', error);
             addNotification({ title: 'Error', message: 'Failed to fetch subscription plans', type: 'error' });
@@ -105,25 +68,11 @@ const Subscription: React.FC = () => {
     const fetchCurrentSubscription = async () => {
         try {
             if (!user?.organizationId) return;
-            const token = localStorage.getItem('token');
+            const summary = await getOrganizationSubscriptionSummary(user.organizationId);
+            setSubscriptionSummary(summary);
 
-            const summaryResponse = await fetch(
-                `/api/subscriptions/organization/${user.organizationId}/summary`,
-                { headers: { 'Authorization': `Bearer ${token}` } }
-            );
-            if (summaryResponse.ok) {
-                const summary = await summaryResponse.json();
-                setSubscriptionSummary(summary);
-
-                if (summary?.hasActiveSubscription) {
-                    const subResponse = await fetch(
-                        `/api/subscriptions/organization/${user.organizationId}`,
-                        { headers: { 'Authorization': `Bearer ${token}` } }
-                    );
-                    if (subResponse.ok) {
-                        setCurrentSubscription(await subResponse.json());
-                    }
-                }
+            if (summary?.hasActiveSubscription) {
+                setCurrentSubscription(await getOrganizationSubscription(user.organizationId));
             }
         } catch (error) {
             console.error('Error fetching subscription:', error);
@@ -146,32 +95,16 @@ const Subscription: React.FC = () => {
         setProcessingPayment(true);
 
         try {
-            const token = localStorage.getItem('token');
-
             // ── PHASE 1: Initiate (creates Razorpay mandate, does NOT save to DB) ──
-            const initiateResponse = await fetch(
-                `/api/subscriptions/initiate?organizationId=${user.organizationId}`,
-                {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-                    body: JSON.stringify({
-                        planId: selectedPlan.id,
-                        paymentMethod: 'upi',
-                        autoRenewal: false,
-                        customerName: user.username || user.organizationName,
-                        contactEmail: contactInfo.email,
-                        contactPhone: contactInfo.phone,
-                        skipTrial: skipTrialParam
-                    })
-                }
-            );
-
-            if (!initiateResponse.ok) {
-                const err = await initiateResponse.json();
-                throw new Error(err.message || 'Failed to initiate subscription');
-            }
-
-            const initiateResult = await initiateResponse.json();
+            const initiateResult = await initiateSubscription(user.organizationId, {
+                planId: selectedPlan.id,
+                paymentMethod: 'upi',
+                autoRenewal: false,
+                customerName: user.username || user.organizationName,
+                contactEmail: contactInfo.email,
+                contactPhone: contactInfo.phone,
+                skipTrial: skipTrialParam,
+            });
             const initiateData = initiateResult.data;
 
             // Handle both isNewSubscription and newSubscription keys to ensure compatibility with Jackson naming
@@ -255,38 +188,28 @@ const Subscription: React.FC = () => {
         razorpayCustomerId: string | null
     ) => {
         try {
-            const token = localStorage.getItem('token');
-            const confirmResponse = await fetch('/api/subscriptions/confirm', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-                body: JSON.stringify({
-                    organizationId: user!.organizationId,
-                    planId,
-                    customerName: user!.username || user!.organizationName,
-                    contactEmail: contactInfo.email,
-                    contactPhone: contactInfo.phone,
-                    paymentMethod: 'upi',
-                    autoRenewal: false,
-                    razorpayPaymentId: paymentId,
-                    razorpaySubscriptionId,
-                    razorpayOrderId,
-                    razorpaySignature: signature,
-                    razorpayCustomerId
-                })
+            await confirmSubscriptionPayment({
+                organizationId: user!.organizationId,
+                planId,
+                customerName: user!.username || user!.organizationName,
+                contactEmail: contactInfo.email,
+                contactPhone: contactInfo.phone,
+                paymentMethod: 'upi',
+                autoRenewal: false,
+                razorpayPaymentId: paymentId,
+                razorpaySubscriptionId,
+                razorpayOrderId,
+                razorpaySignature: signature,
+                razorpayCustomerId,
             });
 
-            if (confirmResponse.ok) {
-                addNotification({
-                    title: 'Subscription Active!',
-                    message: `Your ${selectedPlan?.planName} plan is now active.`,
-                    type: 'success'
-                });
-                await fetchCurrentSubscription();
-                await refreshSubscription();
-            } else {
-                const err = await confirmResponse.json();
-                throw new Error(err.message || 'Failed to confirm subscription');
-            }
+            addNotification({
+                title: 'Subscription Active!',
+                message: `Your ${selectedPlan?.planName} plan is now active.`,
+                type: 'success'
+            });
+            await fetchCurrentSubscription();
+            await refreshSubscription();
         } catch (error: any) {
             addNotification({ title: 'Confirmation Failed', message: error.message || 'Could not save subscription.', type: 'error' });
         } finally {

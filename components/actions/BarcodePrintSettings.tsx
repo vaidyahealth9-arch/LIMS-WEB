@@ -1,5 +1,8 @@
 import React from 'react';
-import { Grid, Tag, RotateCcw, AlertTriangle } from 'lucide-react';
+import { Grid, Tag, RotateCcw, AlertTriangle, CheckSquare, Square } from 'lucide-react';
+import {
+    BarcodeItem,
+} from './UnifiedPrintModal';
 import {
     BarcodePrintMode,
     ROLL_PRESET_SPECS,
@@ -16,6 +19,11 @@ interface BarcodePrintSettingsProps {
     onResetSlot: () => void;
     barcodeCount: number;
     sheetMemoryNotice: string | null;
+    barcodes?: BarcodeItem[];
+    selectedIndices?: number[];
+    onToggleIndex?: (index: number) => void;
+    onSelectOnlyIndex?: (index: number) => void;
+    onSelectAllBarcodes?: () => void;
 }
 
 /**
@@ -33,6 +41,11 @@ export const BarcodePrintSettings: React.FC<BarcodePrintSettingsProps> = ({
     onResetSlot,
     barcodeCount,
     sheetMemoryNotice,
+    barcodes = [],
+    selectedIndices = [],
+    onToggleIndex,
+    onSelectOnlyIndex,
+    onSelectAllBarcodes,
 }) => {
     const endSlot = Math.min(48, startPosition + barcodeCount - 1);
     const isOverflowing = barcodeMode === 'desmat48' && startPosition + barcodeCount - 1 > 48;
@@ -158,6 +171,66 @@ export const BarcodePrintSettings: React.FC<BarcodePrintSettingsProps> = ({
                     <p className="text-[10px] text-slate-400 leading-tight">
                         4 × 12 A4 sticker sheet (48.5 × 24 mm). Remaining slots are remembered automatically after printing.
                     </p>
+                </div>
+            )}
+
+            {/* Selective Label Picker (for single-label reprint or subset printing) */}
+            {barcodes.length > 1 && onToggleIndex && (
+                <div className="space-y-2 p-3 bg-slate-50 rounded-xl border border-slate-200">
+                    <div className="flex items-center justify-between">
+                        <label className="text-xs font-bold text-slate-800">
+                            Labels to Print ({selectedIndices.length}/{barcodes.length})
+                        </label>
+                        {selectedIndices.length < barcodes.length && onSelectAllBarcodes && (
+                            <button
+                                type="button"
+                                onClick={onSelectAllBarcodes}
+                                className="text-[11px] font-semibold text-cyan-700 hover:text-cyan-900 cursor-pointer"
+                            >
+                                Select All
+                            </button>
+                        )}
+                    </div>
+                    <div className="max-h-40 overflow-y-auto space-y-1 pr-0.5">
+                        {barcodes.map((item, idx) => {
+                            const isSelected = selectedIndices.includes(idx);
+                            return (
+                                <div
+                                    key={idx}
+                                    className={`flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg border text-xs transition-colors ${
+                                        isSelected
+                                            ? 'bg-white border-cyan-200 text-slate-800'
+                                            : 'bg-slate-100/70 border-transparent text-slate-400'
+                                    }`}
+                                >
+                                    <button
+                                        type="button"
+                                        onClick={() => onToggleIndex(idx)}
+                                        className="flex items-center gap-2 min-w-0 flex-1 text-left cursor-pointer"
+                                    >
+                                        {isSelected ? (
+                                            <CheckSquare className="w-3.5 h-3.5 text-cyan-600 shrink-0" />
+                                        ) : (
+                                            <Square className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                                        )}
+                                        <span className="truncate font-medium">
+                                            {item.testName || item.specimenLabel || `Label #${idx + 1}`}
+                                        </span>
+                                    </button>
+                                    {onSelectOnlyIndex && (
+                                        <button
+                                            type="button"
+                                            onClick={() => onSelectOnlyIndex(idx)}
+                                            className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-cyan-50 text-cyan-700 hover:bg-cyan-100 shrink-0 cursor-pointer"
+                                            title="Print only this barcode"
+                                        >
+                                            Only
+                                        </button>
+                                    )}
+                                </div>
+                            );
+                        })}
+                    </div>
                 </div>
             )}
         </div>

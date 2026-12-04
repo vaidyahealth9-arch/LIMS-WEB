@@ -19,6 +19,7 @@ export const PrintableInvoice: React.FC<PrintableInvoiceProps> = ({
     format,
     includeHeader,
     topMarginMm = 35,
+    bottomMarginMm = 25,
 }) => {
     if (!bill) return null;
 
@@ -39,6 +40,7 @@ export const PrintableInvoice: React.FC<PrintableInvoiceProps> = ({
             data={data}
             includeHeader={includeHeader}
             topMarginMm={topMarginMm}
+            bottomMarginMm={bottomMarginMm}
         />
     );
 };

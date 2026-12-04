@@ -46,6 +46,7 @@ export const CreateBillModal: React.FC<CreateBillModalProps> = ({
     const { addNotification } = useNotifications();
 
     const [billedTests, setBilledTests] = useState<BillableTest[]>([]);
+    const [resolvedEncounterNumber, setResolvedEncounterNumber] = useState<string>('');
     const [serviceRequestIds, setServiceRequestIds] = useState<number[]>([]);
     const [fullServiceRequests, setFullServiceRequests] = useState<ServiceRequest[]>([]);
     const [createdBill, setCreatedBill] = useState<any | null>(null);
@@ -66,6 +67,9 @@ export const CreateBillModal: React.FC<CreateBillModalProps> = ({
         const fetchDetails = async () => {
             try {
                 const details = await getBillableDetailsForEncounter(encounter.id.toString());
+                if (details?.localEncounterId) {
+                    setResolvedEncounterNumber(details.localEncounterId);
+                }
                 const allTests = details.serviceRequests.flatMap((sr) => sr.tests);
                 const ids = details.serviceRequests.map((sr) => sr.serviceRequestId);
                 setBilledTests(allTests);
@@ -91,6 +95,7 @@ export const CreateBillModal: React.FC<CreateBillModalProps> = ({
             }
         };
 
+        setResolvedEncounterNumber('');
         fetchDetails();
         fetchExistingBills();
 
@@ -193,6 +198,7 @@ export const CreateBillModal: React.FC<CreateBillModalProps> = ({
             <>
                 <BillCreatedSuccessView
                     encounter={encounter}
+                    encounterNumber={encounter.localEncounterValue || resolvedEncounterNumber || `ENC-${encounter.id.toString().padStart(6, '0')}`}
                     fullServiceRequests={fullServiceRequests}
                     netPayable={netPayable}
                     paidAmount={currentPaidNum}
@@ -225,7 +231,7 @@ export const CreateBillModal: React.FC<CreateBillModalProps> = ({
                         <div>
                             <h2 className="text-lg font-bold tracking-tight">Create Billing Statement</h2>
                             <p className="text-cyan-100 text-xs font-mono">
-                                Encounter #{encounter.localEncounterValue}
+                                Encounter #{encounter.localEncounterValue || resolvedEncounterNumber || `ENC-${encounter.id.toString().padStart(6, '0')}`}
                             </p>
                         </div>
                     </div>

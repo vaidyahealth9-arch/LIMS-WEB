@@ -1,13 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { useAuth } from './AuthContext';
-
-interface SubscriptionSummary {
-    isOnTrial: boolean;
-    hasActiveSubscription: boolean;
-    currentPlanName: string;
-    status: string;
-    expiryDate: string;
-}
+import { getOrganizationSubscriptionSummary, type SubscriptionSummary } from './subscriptionApi';
 
 interface SubscriptionContextType {
     subscription: SubscriptionSummary | null;
@@ -33,16 +26,8 @@ export const SubscriptionProvider = ({ children }: { children: ReactNode }) => {
         }
 
         try {
-            const token = localStorage.getItem('token');
-            const response = await fetch(`/api/subscriptions/organization/${user.organizationId}/summary`, {
-                headers: {
-                    'Authorization': `Bearer ${token}`
-                }
-            });
-            if (response.ok) {
-                const data = await response.json();
-                setSubscription(data);
-            }
+            const data = await getOrganizationSubscriptionSummary(user.organizationId);
+            setSubscription(data);
         } catch (error) {
             console.error('Error fetching subscription:', error);
         } finally {

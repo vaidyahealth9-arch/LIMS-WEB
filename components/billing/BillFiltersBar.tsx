@@ -1,5 +1,6 @@
 import React from 'react';
 import { Search, X } from 'lucide-react';
+import { DateRangePicker } from '../common';
 
 export interface BillFiltersBarProps {
     searchQuery: string;
@@ -51,36 +52,21 @@ export const BillFiltersBar: React.FC<BillFiltersBarProps> = ({
                     )}
                 </div>
 
-                {/* Date Range */}
-                <div className="flex items-center gap-2">
-                    <input
-                        type="date"
-                        className="px-3 py-2 text-sm border border-slate-200 rounded-lg focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 transition-all"
-                        value={startDate}
-                        onChange={(e) => onStartDateChange(e.target.value)}
-                    />
-                    <span className="text-slate-400 font-semibold text-sm">→</span>
-                    <input
-                        type="date"
-                        className="px-3 py-2 text-sm border border-slate-200 rounded-lg focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 transition-all"
-                        value={endDate}
-                        onChange={(e) => onEndDateChange(e.target.value)}
-                    />
-                </div>
-
-                {/* Date Presets */}
-                <div className="flex items-center gap-1.5">
-                    {(['7d', '1m', '3m'] as const).map((preset) => (
-                        <button
-                            key={preset}
-                            type="button"
-                            onClick={() => onDatePreset(preset)}
-                            className="px-2.5 py-1.5 text-xs text-cyan-700 bg-cyan-50 rounded-lg hover:bg-cyan-100 hover:text-cyan-900 border border-cyan-200 font-semibold transition-colors cursor-pointer"
-                        >
-                            {preset}
-                        </button>
-                    ))}
-                </div>
+                {/* Date Range & Presets */}
+                <DateRangePicker
+                    startDate={startDate}
+                    endDate={endDate}
+                    onStartDateChange={onStartDateChange}
+                    onEndDateChange={onEndDateChange}
+                    onPresetSelect={(preset) => {
+                        if (preset === 'all') {
+                            onStartDateChange('');
+                            onEndDateChange('');
+                        } else {
+                            onDatePreset(preset === '30d' ? '1m' : preset);
+                        }
+                    }}
+                />
 
                 {/* Sort By */}
                 <div className="flex items-center gap-1.5">

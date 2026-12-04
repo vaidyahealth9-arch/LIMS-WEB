@@ -5,8 +5,10 @@ import { Printer } from 'lucide-react';
 import type { Bill, Encounter } from '../../types';
 import { StatusBadge } from './StatusBadge';
 import { EncounterActionCards } from './EncounterActionCards';
+import { ActivityTimeline } from '../activity';
+import { getBarcodeImageDataUri } from '../../utils/barcodeUtils';
 
-export type DrawerTab = 'actions' | 'barcodes' | 'bill';
+export type DrawerTab = 'actions' | 'barcodes' | 'bill' | 'activity';
 
 interface EncounterActionsDrawerProps {
     encounter: Encounter;
@@ -33,6 +35,7 @@ interface EncounterActionsDrawerProps {
     onViewBill: (encounter: Encounter) => Promise<void>;
     onRecordPayment: (encounter: Encounter) => Promise<void>;
     onPrintBarcodes: () => void;
+    onPrintSingleBarcode?: (barcodeItem: any) => void;
     onPrintBill: (bill: Bill) => void;
     onUpdateBill: (encounter: Encounter) => Promise<void>;
     formatCurrency: (amount: number) => string;
@@ -65,6 +68,7 @@ export const EncounterActionsDrawer: React.FC<EncounterActionsDrawerProps> = ({
     onViewBill,
     onRecordPayment,
     onPrintBarcodes,
+    onPrintSingleBarcode,
     onPrintBill,
     onUpdateBill,
     formatCurrency,
@@ -103,7 +107,7 @@ export const EncounterActionsDrawer: React.FC<EncounterActionsDrawerProps> = ({
                         </button>
                     </div>
                     <div className="mt-4 flex flex-wrap gap-1.5 rounded-xl bg-white/10 p-1 w-fit">
-                        {(['actions', 'barcodes', 'bill'] as DrawerTab[]).map((tab) => (
+                        {(['actions', 'barcodes', 'bill', 'activity'] as DrawerTab[]).map((tab) => (
                             <button
                                 key={tab}
                                 type="button"
@@ -114,7 +118,13 @@ export const EncounterActionsDrawer: React.FC<EncounterActionsDrawerProps> = ({
                                         : 'text-white hover:bg-white/20'
                                 }`}
                             >
-                                {tab === 'actions' ? 'Actions' : tab === 'barcodes' ? 'Barcodes' : 'Bill'}
+                                {tab === 'actions'
+                                    ? 'Actions'
+                                    : tab === 'barcodes'
+                                      ? 'Barcodes'
+                                      : tab === 'bill'
+                                        ? 'Bill'
+                                        : 'Activity'}
                             </button>
                         ))}
                     </div>
@@ -225,21 +235,23 @@ export const EncounterActionsDrawer: React.FC<EncounterActionsDrawerProps> = ({
                                                         {test.testName}
                                                     </p>
                                                     <div className="bg-slate-50/50 rounded-xl border border-slate-100 p-3 flex flex-col items-center w-full">
-                                                        {typeof test.barcode === 'string' &&
-                                                        /^[A-Za-z0-9+/=]+$/.test(test.barcode) ? (
-                                                            <img
-                                                                src={`data:image/png;base64,${test.barcode}`}
-                                                                alt={`Barcode for ${test.testName}`}
-                                                                className="max-h-48 mb-2"
-                                                            />
-                                                        ) : (
-                                                            <Barcode
-                                                                value={String(test.barcode)}
-                                                                height={40}
-                                                                displayValue={false}
-                                                                width={1.2}
-                                                            />
-                                                        )}
+                                                        {(() => {
+                                                            const barcodeImageSrc = getBarcodeImageDataUri(test.barcode);
+                                                            return barcodeImageSrc ? (
+                                                                <img
+                                                                    src={barcodeImageSrc}
+                                                                    alt={`Barcode for ${test.testName}`}
+                                                                    className="max-h-48 mb-2"
+                                                                />
+                                                            ) : (
+                                                                <Barcode
+                                                                    value={String(test.barcode)}
+                                                                    height={40}
+                                                                    displayValue={false}
+                                                                    width={1.2}
+                                                                />
+                                                            );
+                                                        })()}
                                                         <span className="text-[10px] font-mono text-slate-500 mt-1">
                                                             SID: {test.specimenLabel || test.localSpecimenValue || test.id || 'N/A'}
                                                         </span>
@@ -250,6 +262,16 @@ export const EncounterActionsDrawer: React.FC<EncounterActionsDrawerProps> = ({
                                                         </p>
                                                         <p className="text-[10px] text-slate-500">MRN: {test.mrn}</p>
                                                     </div>
+                                                    {onPrintSingleBarcode && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => onPrintSingleBarcode(test)}
+                                                            className="mt-2.5 w-full flex items-center justify-center gap-1.5 px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-lg text-xs font-semibold transition-colors cursor-pointer"
+                                                        >
+                                                            <Printer className="w-3.5 h-3.5" />
+                                                            <span>Reprint Label</span>
+                                                        </button>
+                                                    )}
                                                 </div>
                                             </div>
                                         ))}
@@ -318,9 +340,10 @@ export const EncounterActionsDrawer: React.FC<EncounterActionsDrawerProps> = ({
                                                     type="button"
                                                     onClick={() => onUpdateBill(encounter)}
                                                     disabled={isLoadingPaymentContext}
+                                                    title="Recalculate bill if tests or packages were added or removed on this encounter"
                                                     className="px-4 py-2 border border-cyan-500 bg-white hover:bg-cyan-50 text-cyan-700 text-xs font-bold rounded-lg shadow-2xs transition-all cursor-pointer disabled:opacity-50"
                                                 >
-                                                    {isLoadingPaymentContext ? 'Updating...' : 'Update Bill'}
+                                                    {isLoadingPaymentContext ? 'Recalculating...' : 'Recalculate Bill'}
                                                 </button>
                                             )}
                                     </div>
@@ -346,6 +369,12 @@ export const EncounterActionsDrawer: React.FC<EncounterActionsDrawerProps> = ({
                                     </div>
                                 </div>
                             )}
+                        </div>
+                    )}
+
+                    {activeTab === 'activity' && (
+                        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
+                            <ActivityTimeline entityType="Encounter" entityId={encounter.id} />
                         </div>
                     )}
                 </div>

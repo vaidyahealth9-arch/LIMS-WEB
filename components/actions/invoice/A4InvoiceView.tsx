@@ -8,12 +8,14 @@ export interface A4InvoiceViewProps {
     data: NormalizedInvoiceData;
     includeHeader: boolean;
     topMarginMm: number;
+    bottomMarginMm?: number;
 }
 
 export const A4InvoiceView: React.FC<A4InvoiceViewProps> = ({
     data,
     includeHeader,
     topMarginMm,
+    bottomMarginMm = 25,
 }) => {
     return (
         <div className="print-a4-invoice bg-white w-full max-w-[780px] p-8 sm:p-10 rounded-2xl shadow-xl border border-slate-200 text-slate-900 font-sans select-text relative flex flex-col">
@@ -67,22 +69,35 @@ export const A4InvoiceView: React.FC<A4InvoiceViewProps> = ({
                     )}
                 </div>
             ) : (
-                <div
-                    style={{ minHeight: `${topMarginMm}mm` }}
-                    className="border-b-2 border-dashed border-cyan-200 bg-cyan-50/40 rounded-xl mb-4 p-3 flex flex-col justify-between items-center text-center print:border-none print:bg-transparent"
-                >
-                    <span className="text-[10px] uppercase font-bold text-cyan-700 tracking-wider print:hidden">
-                        Pre-Printed Letterhead Clearance Area ({topMarginMm}mm) — Configured in Master Settings
-                    </span>
-                    <div className="w-full flex justify-between items-end text-xs print:flex">
-                        <span className="font-mono font-bold text-slate-800 text-sm">
-                            {data.invoiceNumber}
-                        </span>
-                        <span className="font-mono text-slate-500">
-                            {data.formattedDate} {data.formattedTime}
+                <>
+                    <div
+                        style={{ minHeight: `${topMarginMm}mm`, height: `${topMarginMm}mm` }}
+                        className="border-b-2 border-dashed border-cyan-200 bg-cyan-50/40 rounded-xl mb-4 p-3 flex items-center justify-center text-center print:border-none print:bg-transparent"
+                    >
+                        <span className="text-[10px] uppercase font-bold text-cyan-700 tracking-wider print:hidden">
+                            Pre-Printed Letterhead Clearance Area ({topMarginMm}mm) — Configured in Master Settings
                         </span>
                     </div>
-                </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b border-slate-200 text-xs">
+                        <div className="flex items-center gap-2">
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                                Invoice #
+                            </span>
+                            <span className="font-mono font-bold text-slate-900 text-sm">
+                                {data.invoiceNumber}
+                            </span>
+                            <BillStatusBadge status={data.billStatus} size="sm" />
+                        </div>
+                        <div className="flex items-center gap-1.5 font-mono text-slate-600">
+                            <span className="text-[10px] font-sans font-bold uppercase tracking-wider text-slate-400">
+                                Date:
+                            </span>
+                            <span>
+                                {data.formattedDate} {data.formattedTime}
+                            </span>
+                        </div>
+                    </div>
+                </>
             )}
 
             {/* Patient Demographics & Encounter Metadata Grid */}
@@ -175,7 +190,7 @@ export const A4InvoiceView: React.FC<A4InvoiceViewProps> = ({
                     <div className="text-[10px] text-slate-500 leading-normal space-y-0.5">
                         <p className="font-semibold text-slate-700">Terms &amp; Statutory Notice:</p>
                         <p>1. Healthcare diagnostic services are exempt from GST under Notification No. 12/2017-CT(R).</p>
-                        <p>2. Reports are available via secure portal and registered WhatsApp/SMS.</p>
+                        <p>2. Reports are available via secure portal VaidyaOne, please login using registered mobile number.</p>
                         <p className="italic text-[9px] text-slate-400 mt-1">
                             This is a computer generated invoice and requires no physical stamp.
                         </p>
@@ -224,6 +239,45 @@ export const A4InvoiceView: React.FC<A4InvoiceViewProps> = ({
                 </div>
             </div>
 
+            {/* Payment History Breakdown */}
+            {data.payments.length > 0 && (
+                <div className="mt-4 rounded-xl border border-slate-200 overflow-hidden text-xs">
+                    <div className="bg-slate-50 px-3 py-1.5 border-b border-slate-200 flex items-center justify-between">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-600">
+                            Payment History ({data.payments.length} {data.payments.length === 1 ? 'Transaction' : 'Transactions'})
+                        </span>
+                    </div>
+                    <table className="w-full border-collapse">
+                        <thead>
+                            <tr className="text-[10px] uppercase tracking-wider text-slate-500 border-b border-slate-100 bg-white">
+                                <th className="py-1.5 px-3 text-left font-semibold">Receipt #</th>
+                                <th className="py-1.5 px-3 text-left font-semibold">Date &amp; Time</th>
+                                <th className="py-1.5 px-3 text-left font-semibold">Mode</th>
+                                <th className="py-1.5 px-3 text-right font-semibold">Amount Paid</th>
+                            </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100 bg-white">
+                            {data.payments.map((p, idx) => (
+                                <tr key={idx}>
+                                    <td className="py-1.5 px-3 font-mono text-[11px] font-semibold text-slate-700">
+                                        {p.receiptNumber}
+                                    </td>
+                                    <td className="py-1.5 px-3 font-mono text-[11px] text-slate-600">
+                                        {p.formattedDate} {p.formattedTime}
+                                    </td>
+                                    <td className="py-1.5 px-3 font-mono text-[11px] font-semibold text-cyan-800">
+                                        {p.paymentMethod}
+                                    </td>
+                                    <td className="py-1.5 px-3 text-right font-mono tabular-nums font-bold text-emerald-700">
+                                        {formatINR(p.amount)}
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
+            )}
+
             </div>
 
             {/* Footer Signoff */}
@@ -246,6 +300,17 @@ export const A4InvoiceView: React.FC<A4InvoiceViewProps> = ({
                     </div>
                 </div>
             </div>
+
+            {!includeHeader && bottomMarginMm > 0 && (
+                <div
+                    style={{ minHeight: `${bottomMarginMm}mm`, height: `${bottomMarginMm}mm` }}
+                    className="mt-4 border-t-2 border-dashed border-cyan-200 bg-cyan-50/40 rounded-xl p-2 flex items-center justify-center text-center print:border-none print:bg-transparent"
+                >
+                    <span className="text-[10px] uppercase font-bold text-cyan-700 tracking-wider print:hidden">
+                        Pre-Printed Footer Clearance Area ({bottomMarginMm}mm) — Configured in Master Settings
+                    </span>
+                </div>
+            )}
         </div>
     );
 };

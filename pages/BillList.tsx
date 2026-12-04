@@ -4,9 +4,11 @@ import { searchBills, syncBill } from '../services/api';
 import { useNotifications } from '../services/NotificationContext';
 import { WorkflowStepper } from '../components/WorkflowStepper';
 import { UnifiedPrintModal, PaymentRecordModal } from '../components/actions';
+import { ActivityTimelineModal } from '../components/activity';
 import { BillFiltersBar, BillStatusBadge, formatINR } from '../components/billing';
-import { Printer, RefreshCw, CreditCard, FileText } from 'lucide-react';
+import { Printer, RefreshCw, CreditCard, FileText, History } from 'lucide-react';
 import DataTable, { DataTableColumn } from '../components/common/DataTable';
+import { Pagination } from '../components/common';
 
 export const BillList: React.FC = () => {
     const [bills, setBills] = useState<Bill[]>([]);
@@ -24,6 +26,7 @@ export const BillList: React.FC = () => {
     const [sortDir, setSortDir] = useState('DESC');
     const [billForPayment, setBillForPayment] = useState<Bill | null>(null);
     const [billForPrint, setBillForPrint] = useState<Bill | null>(null);
+    const [billForActivity, setBillForActivity] = useState<Bill | null>(null);
     const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
 
     const { addNotification } = useNotifications();
@@ -231,6 +234,14 @@ export const BillList: React.FC = () => {
                             <span>Pay</span>
                         </button>
                     )}
+                    <button
+                        type="button"
+                        onClick={() => setBillForActivity(bill)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-600 bg-slate-100 rounded-lg hover:bg-slate-200 transition-colors cursor-pointer"
+                        title="View Bill Activity"
+                    >
+                        <History className="w-3.5 h-3.5" />
+                    </button>
                 </div>
             ),
         },
@@ -275,29 +286,12 @@ export const BillList: React.FC = () => {
                 }
             />
 
-            {totalPages > 1 && (
-                <div className="flex justify-between items-center mt-6 px-2">
-                    <button
-                        type="button"
-                        onClick={() => currentPage > 1 && setCurrentPage(currentPage - 1)}
-                        disabled={currentPage === 1 || isLoading}
-                        className="px-4 py-2 text-xs font-semibold text-cyan-700 bg-white border border-cyan-200 rounded-lg hover:bg-cyan-50 disabled:opacity-50 disabled:cursor-not-allowed transition-all cursor-pointer"
-                    >
-                        ← Previous
-                    </button>
-                    <span className="text-xs font-semibold text-slate-600">
-                        Page {currentPage} of {totalPages}
-                    </span>
-                    <button
-                        type="button"
-                        onClick={() => currentPage < totalPages && setCurrentPage(currentPage + 1)}
-                        disabled={currentPage === totalPages || isLoading}
-                        className="px-4 py-2 text-xs font-semibold text-cyan-700 bg-white border border-cyan-200 rounded-lg hover:bg-cyan-50 disabled:opacity-50 disabled:cursor-not-allowed transition-all cursor-pointer"
-                    >
-                        Next →
-                    </button>
-                </div>
-            )}
+            <Pagination
+                currentPage={currentPage}
+                totalPages={totalPages}
+                onPageChange={setCurrentPage}
+                className="mt-4 rounded-xl border border-slate-200"
+            />
 
             {billForPayment && (
                 <PaymentRecordModal
@@ -318,6 +312,16 @@ export const BillList: React.FC = () => {
                     }}
                     printType="bill"
                     bill={billForPrint}
+                />
+            )}
+
+            {billForActivity && (
+                <ActivityTimelineModal
+                    isOpen={Boolean(billForActivity)}
+                    onClose={() => setBillForActivity(null)}
+                    entityType="Bill"
+                    entityId={billForActivity.billId}
+                    title={`Invoice ${billForActivity.invoiceNumber || billForActivity.billId} Activity`}
                 />
             )}
         </div>

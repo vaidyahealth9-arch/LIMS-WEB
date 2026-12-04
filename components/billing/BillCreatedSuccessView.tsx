@@ -6,6 +6,7 @@ import { formatINR } from './billingUtils';
 
 export interface BillCreatedSuccessViewProps {
     encounter: Encounter;
+    encounterNumber?: string;
     fullServiceRequests: ServiceRequest[];
     netPayable: number;
     paidAmount: number;
@@ -17,6 +18,7 @@ export interface BillCreatedSuccessViewProps {
 
 export const BillCreatedSuccessView: React.FC<BillCreatedSuccessViewProps> = ({
     encounter,
+    encounterNumber,
     fullServiceRequests,
     netPayable,
     paidAmount,
@@ -25,7 +27,11 @@ export const BillCreatedSuccessView: React.FC<BillCreatedSuccessViewProps> = ({
     onClose,
     onPrintInvoice,
 }) => {
-    const barcodes = fullServiceRequests.flatMap((sr) => sr.requestedTests || []);
+    const tests = fullServiceRequests.flatMap((sr) => sr.requestedTests || []);
+    const resolvedEncounterNo =
+        encounterNumber ||
+        encounter.localEncounterValue ||
+        `ENC-${encounter.id.toString().padStart(6, '0')}`;
 
     return createPortal(
         <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs overflow-y-auto h-full w-full z-[9000] flex items-center justify-center p-4">
@@ -34,7 +40,7 @@ export const BillCreatedSuccessView: React.FC<BillCreatedSuccessViewProps> = ({
                     <div>
                         <h3 className="text-lg font-bold">Bill Created Successfully</h3>
                         <p className="text-xs text-cyan-100 font-mono mt-0.5">
-                            Encounter #{encounter.localEncounterValue} • {encounter.patientName}
+                            Encounter #{resolvedEncounterNo} • {encounter.patientName}
                         </p>
                     </div>
                     <button
@@ -67,21 +73,21 @@ export const BillCreatedSuccessView: React.FC<BillCreatedSuccessViewProps> = ({
                         </div>
                     </div>
 
-                    {barcodes.length > 0 && (
+                    {tests.length > 0 && (
                         <div className="bg-cyan-50/50 p-4 rounded-xl border border-cyan-100 text-left">
                             <h4 className="text-xs font-bold uppercase tracking-wider text-cyan-800 mb-2">
-                                Test Barcodes
+                                Tests ({tests.length})
                             </h4>
-                            <div className="space-y-1.5 max-h-40 overflow-y-auto">
-                                {barcodes.map((test) => (
-                                    <div key={test.testId} className="flex justify-between items-center text-xs">
-                                        <span className="font-medium text-slate-700 truncate pr-2">{test.testName}</span>
-                                        <span className="font-mono font-semibold text-cyan-900 bg-white border border-cyan-200 px-2 py-0.5 rounded">
-                                            {test.barcode}
+                            <ol className="space-y-1.5 max-h-40 overflow-y-auto">
+                                {tests.map((test, idx) => (
+                                    <li key={test.testId ?? idx} className="flex items-start gap-2 text-xs">
+                                        <span className="font-mono font-semibold text-cyan-700 w-5 shrink-0">
+                                            {idx + 1}.
                                         </span>
-                                    </div>
+                                        <span className="font-medium text-slate-700">{test.testName}</span>
+                                    </li>
                                 ))}
-                            </div>
+                            </ol>
                         </div>
                     )}
 
