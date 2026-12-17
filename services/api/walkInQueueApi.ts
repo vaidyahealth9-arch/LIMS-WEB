@@ -25,6 +25,14 @@ export interface WalkInAdmitResponse {
     patient: PatientRegistrationResponse;
 }
 
+export interface WalkInQueueConfig {
+    phrWebUrl: string;
+}
+
+export const getWalkInQueueConfig = async (): Promise<WalkInQueueConfig> => {
+    return fetchApi<WalkInQueueConfig>('/api/walkin-queue/config');
+};
+
 export const getTodayWalkInQueue = async (organizationId?: number): Promise<WalkInQueueEntry[]> => {
     const query = organizationId ? `?organizationId=${organizationId}` : '';
     return fetchApi<WalkInQueueEntry[]>(`/api/walkin-queue/today${query}`);
