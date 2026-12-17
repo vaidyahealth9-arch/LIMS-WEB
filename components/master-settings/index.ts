@@ -8,4 +8,5 @@ export { default as RateCardsSettingsTab } from './RateCardsSettingsTab';
 export { default as ReferenceRangesModal } from './ReferenceRangesModal';
 export { default as ReferringDoctorLedgerModal } from './ReferringDoctorLedgerModal';
 export { default as ReferringDoctorsSettingsTab } from './ReferringDoctorsSettingsTab';
+export { default as RemarkPresetsSettingsTab } from './RemarkPresetsSettingsTab';
 export { default as UsersSettingsTab } from './UsersSettingsTab';

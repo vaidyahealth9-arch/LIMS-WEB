@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import type { TestPackage, OrganizationTest } from '../types';
 import { X, Search, Check, Layers, AlertCircle, Clock, Utensils } from 'lucide-react';
+import PackageColorPicker from './PackageColorPicker';
+import { DEFAULT_PACKAGE_COLOR, normalizeHexColor } from '../utils/packageColors';
 
 interface PackageFormModalProps {
     isOpen: boolean;
@@ -13,6 +15,7 @@ interface PackageFormModalProps {
         fastingRequired: boolean;
         tatHours: number;
         isActive: boolean;
+        highlightColor: string;
         testIds: number[];
     }) => Promise<void>;
     existingPackage?: TestPackage | null;
@@ -33,6 +36,7 @@ const PackageFormModal: React.FC<PackageFormModalProps> = ({
     const [fastingRequired, setFastingRequired] = useState(false);
     const [tatHours, setTatHours] = useState(24);
     const [isActive, setIsActive] = useState(true);
+    const [highlightColor, setHighlightColor] = useState(DEFAULT_PACKAGE_COLOR);
     const [selectedTestIds, setSelectedTestIds] = useState<number[]>([]);
     const [searchTerm, setSearchTerm] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
@@ -47,6 +51,7 @@ const PackageFormModal: React.FC<PackageFormModalProps> = ({
             setFastingRequired(Boolean(existingPackage.fastingRequired));
             setTatHours(existingPackage.tatHours || 24);
             setIsActive(existingPackage.isActive ?? true);
+            setHighlightColor(normalizeHexColor(existingPackage.highlightColor) || DEFAULT_PACKAGE_COLOR);
             setSelectedTestIds(existingPackage.tests ? existingPackage.tests.map(t => t.testId) : []);
         } else {
             setPackageName('');
@@ -56,6 +61,7 @@ const PackageFormModal: React.FC<PackageFormModalProps> = ({
             setFastingRequired(false);
             setTatHours(24);
             setIsActive(true);
+            setHighlightColor(DEFAULT_PACKAGE_COLOR);
             setSelectedTestIds([]);
         }
         setError(null);
@@ -82,9 +88,13 @@ const PackageFormModal: React.FC<PackageFormModalProps> = ({
     }, [availableTests, selectedTestIds]);
 
     const filteredTests = useMemo(() => {
-        const sorted = [...availableTests].sort((a, b) =>
-            (a.testName || '').localeCompare(b.testName || '', undefined, { sensitivity: 'base' })
-        );
+        const selectedSet = new Set(selectedTestIds);
+        const sorted = [...availableTests].sort((a, b) => {
+            const aSelected = selectedSet.has(a.testId) ? 0 : 1;
+            const bSelected = selectedSet.has(b.testId) ? 0 : 1;
+            if (aSelected !== bSelected) return aSelected - bSelected;
+            return (a.testName || '').localeCompare(b.testName || '', undefined, { sensitivity: 'base' });
+        });
         if (!searchTerm.trim()) return sorted;
         const q = searchTerm.toLowerCase();
         return sorted.filter(t =>
@@ -92,7 +102,7 @@ const PackageFormModal: React.FC<PackageFormModalProps> = ({
             (t.testLocalCode || t.testCode || '').toLowerCase().includes(q) ||
             (t.department && t.department.toLowerCase().includes(q))
         );
-    }, [availableTests, searchTerm]);
+    }, [availableTests, searchTerm, selectedTestIds]);
 
     const toggleTest = (testId: number) => {
         setSelectedTestIds(prev =>
@@ -132,6 +142,7 @@ const PackageFormModal: React.FC<PackageFormModalProps> = ({
                 fastingRequired,
                 tatHours: Number(tatHours) || 24,
                 isActive,
+                highlightColor: normalizeHexColor(highlightColor) || DEFAULT_PACKAGE_COLOR,
                 testIds: selectedTestIds,
             });
             onClose();
@@ -145,10 +156,10 @@ const PackageFormModal: React.FC<PackageFormModalProps> = ({
     if (!isOpen) return null;
 
     return (
-        <div className="fixed inset-0 z-50 overflow-y-auto bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-            <div className="bg-white rounded-2xl shadow-2xl max-w-3xl w-full overflow-hidden border border-slate-200">
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+            <div className="bg-white rounded-2xl shadow-2xl max-w-3xl w-full max-h-[90vh] flex flex-col overflow-hidden border border-slate-200">
                 {/* Header */}
-                <div className="px-6 py-4 bg-gradient-to-r from-teal-600 to-cyan-700 text-white flex justify-between items-center">
+                <div className="shrink-0 px-6 py-4 bg-gradient-to-r from-teal-600 to-cyan-700 text-white flex justify-between items-center">
                     <div className="flex items-center gap-3">
                         <div className="p-2 bg-white/10 rounded-lg">
                             <Layers className="w-5 h-5" />
@@ -171,13 +182,14 @@ const PackageFormModal: React.FC<PackageFormModalProps> = ({
                 </div>
 
                 {error && (
-                    <div className="mx-6 mt-4 p-3 bg-rose-50 border border-rose-200 rounded-lg flex items-center gap-2 text-rose-700 text-xs">
+                    <div className="shrink-0 mx-6 mt-4 p-3 bg-rose-50 border border-rose-200 rounded-lg flex items-center gap-2 text-rose-700 text-xs">
                         <AlertCircle className="w-4 h-4 shrink-0" />
                         <span>{error}</span>
                     </div>
                 )}
 
-                <form onSubmit={handleSubmit} className="p-6 space-y-6">
+                <form onSubmit={handleSubmit} className="flex-1 min-h-0 flex flex-col">
+                    <div className="flex-1 overflow-y-auto p-6 space-y-5">
                     {/* Basic details */}
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
@@ -275,6 +287,13 @@ const PackageFormModal: React.FC<PackageFormModalProps> = ({
                             </label>
                         </div>
                     </div>
+
+                    {/* Highlight Colour Picker */}
+                    <PackageColorPicker
+                        value={highlightColor}
+                        packageName={packageName}
+                        onChange={setHighlightColor}
+                    />
 
                     {/* Pricing comparison summary */}
                     <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 flex flex-wrap items-center justify-between text-xs gap-3">
@@ -405,9 +424,10 @@ const PackageFormModal: React.FC<PackageFormModalProps> = ({
                             )}
                         </div>
                     </div>
+                    </div>
 
                     {/* Footer Buttons */}
-                    <div className="flex justify-end gap-3 pt-3 border-t border-slate-100">
+                    <div className="shrink-0 px-6 py-3.5 bg-slate-50/70 border-t border-slate-200 flex justify-end gap-3">
                         <button
                             type="button"
                             onClick={onClose}

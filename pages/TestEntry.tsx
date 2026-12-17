@@ -193,7 +193,7 @@ const TestEntry: React.FC = () => {
     };
 
     return (
-        <div className="space-y-6">
+        <div className="w-full max-w-full space-y-6">
             <div className="bg-gradient-to-br from-white to-cyan-50 p-6 rounded-xl shadow-lg border border-cyan-100">
                 {/* Header */}
                 <div className="mb-6">

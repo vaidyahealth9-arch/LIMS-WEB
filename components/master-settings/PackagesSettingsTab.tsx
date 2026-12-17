@@ -3,6 +3,7 @@ import type { TestPackage, OrganizationTest } from '../../types';
 import { createPackage, deletePackage, updatePackage } from '../../services/api';
 import { useNotifications } from '../../services/NotificationContext';
 import PackageFormModal from '../PackageFormModal';
+import { getPackageAccent } from '../../utils/packageColors';
 import {
     Layers,
     Plus,
@@ -101,6 +102,7 @@ export const PackagesSettingsTab: React.FC<PackagesSettingsTabProps> = ({
         fastingRequired: boolean;
         tatHours: number;
         isActive: boolean;
+        highlightColor: string;
         testIds: number[];
     }) => {
         if (editingPackage) {
@@ -181,18 +183,31 @@ export const PackagesSettingsTab: React.FC<PackagesSettingsTabProps> = ({
                             individualTotal > pkg.price
                                 ? Math.round(((individualTotal - pkg.price) / individualTotal) * 100)
                                 : 0;
+                        const accent = getPackageAccent(pkg.highlightColor);
 
                         return (
                             <div
                                 key={pkg.id}
-                                className={`rounded-2xl border p-5 transition-all bg-white hover:shadow-md flex flex-col justify-between ${
-                                    pkg.isActive ? 'border-slate-200/90 hover:border-cyan-400' : 'border-slate-200 bg-slate-50/50 opacity-75'
+                                className={`rounded-2xl border p-5 transition-all bg-white hover:shadow-md flex flex-col justify-between relative overflow-hidden ${
+                                    pkg.isActive ? 'border-slate-200/90' : 'border-slate-200 bg-slate-50/50 opacity-75'
                                 }`}
+                                style={pkg.isActive ? { borderTopWidth: '4px', borderTopColor: accent.hex } : undefined}
                             >
                                 <div className="space-y-3">
                                     <div className="flex items-start justify-between gap-2">
                                         <div>
-                                            <span className="text-[10px] font-bold uppercase tracking-wider text-cyan-600 bg-cyan-50 px-2 py-0.5 rounded-md border border-cyan-100">
+                                            <span
+                                                className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md border"
+                                                style={{
+                                                    backgroundColor: accent.softBg,
+                                                    color: accent.hex,
+                                                    borderColor: accent.softBorder,
+                                                }}
+                                            >
+                                                <span
+                                                    className="w-1.5 h-1.5 rounded-full"
+                                                    style={{ backgroundColor: accent.hex }}
+                                                />
                                                 GENERAL HEALTH
                                             </span>
                                             <h4 className="text-sm font-bold text-slate-900 mt-1.5">{pkg.packageName}</h4>

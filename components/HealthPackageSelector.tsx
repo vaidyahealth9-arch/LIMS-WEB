@@ -1,6 +1,7 @@
 import React from 'react';
 import { Check, Layers } from 'lucide-react';
 import type { OrganizationTest, TestPackage } from '../types';
+import { getPackageAccent } from '../utils/packageColors';
 
 export interface SelectedTestEntry {
     numberOfSpecimens: number;
@@ -51,6 +52,20 @@ export const HealthPackageSelector: React.FC<HealthPackageSelectorProps> = ({
                 {packages.map((pkg) => {
                     const active = isPackageActive(pkg);
                     const testCount = pkg.tests?.length || 0;
+                    const accent = getPackageAccent(pkg.highlightColor);
+
+                    const buttonStyle: React.CSSProperties | undefined = disabled
+                        ? undefined
+                        : active
+                        ? {
+                              backgroundColor: accent.hex,
+                              borderColor: accent.hex,
+                              color: accent.textOnAccent,
+                              boxShadow: accent.ringShadow,
+                          }
+                        : {
+                              borderColor: accent.softBorder,
+                          };
 
                     return (
                         <button
@@ -58,30 +73,60 @@ export const HealthPackageSelector: React.FC<HealthPackageSelectorProps> = ({
                             type="button"
                             disabled={disabled}
                             onClick={() => onTogglePackage(pkg)}
+                            style={buttonStyle}
                             className={`px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 border transition-all duration-200 ${
                                 disabled
                                     ? 'opacity-50 cursor-not-allowed bg-slate-100 border-slate-200 text-slate-400'
                                     : active
-                                    ? 'bg-teal-600 text-white border-teal-600 shadow-md ring-2 ring-teal-500/25 hover:bg-teal-700'
-                                    : 'bg-white text-slate-800 border-teal-200/90 shadow-xs hover:bg-teal-50/80 hover:border-teal-400'
+                                    ? 'shadow-md hover:brightness-95'
+                                    : 'bg-white text-slate-800 shadow-xs hover:bg-slate-50'
                             }`}
                         >
-                            {active && <Check className="w-3.5 h-3.5 text-white shrink-0" />}
+                            {active ? (
+                                <Check
+                                    className="w-3.5 h-3.5 shrink-0"
+                                    style={{ color: accent.textOnAccent }}
+                                />
+                            ) : (
+                                <span
+                                    className="w-2.5 h-2.5 rounded-full shrink-0"
+                                    style={{ backgroundColor: disabled ? '#94A3B8' : accent.hex }}
+                                />
+                            )}
                             <span>{pkg.packageName}</span>
                             <span
+                                style={
+                                    disabled
+                                        ? undefined
+                                        : active
+                                        ? {
+                                              backgroundColor: accent.badgeBg,
+                                              color: accent.textOnAccent,
+                                          }
+                                        : undefined
+                                }
                                 className={`px-1.5 py-0.5 rounded-md text-[10px] font-medium ${
-                                    active
-                                        ? 'bg-teal-500/50 text-teal-50'
-                                        : 'bg-slate-100 text-slate-600'
+                                    disabled || !active ? 'bg-slate-100 text-slate-600' : ''
                                 }`}
                             >
                                 {testCount} {testCount === 1 ? 'test' : 'tests'}
                             </span>
                             <span
+                                style={
+                                    disabled
+                                        ? undefined
+                                        : active
+                                        ? {
+                                              backgroundColor: '#FFFFFF',
+                                              color: accent.textOnAccent === '#0F172A' ? '#0F172A' : accent.hex,
+                                          }
+                                        : {
+                                              backgroundColor: accent.softBg,
+                                              color: accent.hex,
+                                          }
+                                }
                                 className={`px-1.5 py-0.5 rounded-md text-[10px] font-bold ${
-                                    active
-                                        ? 'bg-white text-teal-700'
-                                        : 'bg-teal-100 text-teal-800'
+                                    disabled ? 'bg-slate-200 text-slate-500' : ''
                                 }`}
                             >
                                 ₹{pkg.price}

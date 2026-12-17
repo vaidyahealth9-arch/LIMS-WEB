@@ -219,7 +219,7 @@ const Subscription: React.FC = () => {
 
     if (loading) {
         return (
-            <div className="flex items-center justify-center min-h-screen">
+            <div className="flex items-center justify-center min-h-[400px]">
                 <div className="text-center">
                     <div className="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-cyan-600"></div>
                     <p className="mt-4 text-gray-600">Loading subscription plans...</p>
@@ -229,7 +229,7 @@ const Subscription: React.FC = () => {
     }
 
     return (
-        <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 p-8 pb-24">
+        <div className="w-full max-w-full space-y-6 pb-12">
             {/* Header */}
             <div className="mb-12">
                 <h1 className="text-4xl font-bold text-gray-900 mb-2 tracking-tight">Subscription Plans</h1>

@@ -12,7 +12,7 @@ import { printHtmlElementInIframe } from './print/printIframeHelper';
 import { PrintWorkspaceCanvas } from './print/PrintWorkspaceCanvas';
 import { PrintSettingsSidebar } from './print/PrintSettingsSidebar';
 
-export type PrintType = 'bill' | 'barcode' | 'report';
+export type PrintType = 'bill' | 'barcode' | 'report' | 'banner';
 export type BillPrintFormat = 'a4' | 'thermal';
 
 export interface BarcodeItem {
@@ -39,6 +39,7 @@ export interface UnifiedPrintModalProps {
     onToggleReportHeader?: (withHeader: boolean) => Promise<Blob | null | void> | void;
     defaultIncludeHeader?: boolean;
     defaultBillFormat?: BillPrintFormat;
+    customContent?: React.ReactNode;
 }
 
 const resolveOrgTopMargin = (org?: Organization | null): number => {
@@ -69,6 +70,7 @@ export const UnifiedPrintModal: React.FC<UnifiedPrintModalProps> = ({
     onToggleReportHeader,
     defaultIncludeHeader = true,
     defaultBillFormat = 'a4',
+    customContent,
 }) => {
     const [billFormat, setBillFormat] = useState<BillPrintFormat>(defaultBillFormat);
     const [includeHeader, setIncludeHeader] = useState<boolean>(defaultIncludeHeader);
@@ -391,6 +393,7 @@ export const UnifiedPrintModal: React.FC<UnifiedPrintModalProps> = ({
                         reportTitle={reportTitle}
                         isReloadingReport={isReloadingReport}
                         reportIframeRef={reportIframeRef}
+                        customContent={customContent}
                     />
                     <PrintSettingsSidebar
                         printType={printType}

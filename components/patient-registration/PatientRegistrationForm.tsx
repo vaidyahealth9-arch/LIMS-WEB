@@ -4,6 +4,7 @@ import { INDIA_STATES_AND_UTS, PatientFormData } from './constants';
 interface PatientRegistrationFormProps {
     form: PatientFormData;
     isEditing: boolean;
+    isDirty?: boolean;
     isSubmitting: boolean;
     onFieldChange: <K extends keyof PatientFormData>(field: K, value: PatientFormData[K]) => void;
     onClear: () => void;
@@ -18,6 +19,7 @@ const LABEL_CLASS = 'block text-sm font-semibold text-gray-700 mb-1.5';
 export const PatientRegistrationForm: React.FC<PatientRegistrationFormProps> = ({
     form,
     isEditing,
+    isDirty = true,
     isSubmitting,
     onFieldChange,
     onClear,
@@ -293,8 +295,9 @@ export const PatientRegistrationForm: React.FC<PatientRegistrationFormProps> = (
                 <div className="flex flex-wrap gap-3">
                     <button
                         type="submit"
-                        disabled={isSubmitting}
-                        className="px-6 py-2.5 bg-gradient-to-r from-cyan-500 to-teal-600 text-white text-sm font-semibold rounded-lg shadow-sm hover:from-cyan-600 hover:to-teal-700 transition-all cursor-pointer disabled:opacity-50"
+                        disabled={isSubmitting || (isEditing && !isDirty)}
+                        title={isEditing && !isDirty ? 'No changes made to update' : undefined}
+                        className="px-6 py-2.5 bg-gradient-to-r from-cyan-500 to-teal-600 text-white text-sm font-semibold rounded-lg shadow-sm hover:from-cyan-600 hover:to-teal-700 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                         {isSubmitting ? 'Saving...' : isEditing ? 'Update Patient' : 'Register Patient'}
                     </button>
@@ -304,7 +307,13 @@ export const PatientRegistrationForm: React.FC<PatientRegistrationFormProps> = (
                         onClick={(e) => onSubmit(e, true)}
                         className="px-6 py-2.5 bg-gradient-to-r from-teal-600 to-cyan-700 text-white text-sm font-semibold rounded-lg shadow-sm hover:from-teal-700 hover:to-cyan-800 transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50"
                     >
-                        <span>{isEditing ? 'Update & Create Encounter' : 'Register & Create Encounter'}</span>
+                        <span>
+                            {isEditing
+                                ? isDirty
+                                    ? 'Update & Create Encounter'
+                                    : 'Create Encounter'
+                                : 'Register & Create Encounter'}
+                        </span>
                         <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 7l5 5m0 0l-5 5m5-5H6" />
                         </svg>

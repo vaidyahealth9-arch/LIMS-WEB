@@ -87,7 +87,7 @@ const PlatformAdmin: React.FC = () => {
     }
 
     return (
-        <div className="space-y-5 max-w-7xl mx-auto">
+        <div className="w-full max-w-full space-y-6">
             {/* Header */}
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 <div className="flex items-center gap-3">

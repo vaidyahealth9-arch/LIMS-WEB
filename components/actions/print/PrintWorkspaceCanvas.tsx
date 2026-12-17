@@ -26,6 +26,7 @@ interface PrintWorkspaceCanvasProps {
     reportTitle: string;
     isReloadingReport: boolean;
     reportIframeRef: React.RefObject<HTMLIFrameElement | null>;
+    customContent?: React.ReactNode;
 }
 
 export const PrintWorkspaceCanvas: React.FC<PrintWorkspaceCanvasProps> = ({
@@ -45,6 +46,7 @@ export const PrintWorkspaceCanvas: React.FC<PrintWorkspaceCanvasProps> = ({
     reportTitle,
     isReloadingReport,
     reportIframeRef,
+    customContent,
 }) => (
     <div
         className={`flex-1 bg-slate-200/80 ${
@@ -104,6 +106,8 @@ export const PrintWorkspaceCanvas: React.FC<PrintWorkspaceCanvasProps> = ({
                         startPosition={startPosition}
                     />
                 )}
+
+                {printType === 'banner' && customContent}
             </div>
         )}
     </div>
