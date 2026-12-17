@@ -199,6 +199,7 @@ export const AnalytesSettingsTab: React.FC<AnalytesSettingsTabProps> = ({
                 isOpen={!!rangesAnalyte}
                 onClose={() => setRangesAnalyte(null)}
                 analyte={rangesAnalyte}
+                organizationId={organizationId}
             />
 
             <InterpretationRulesModal

@@ -65,8 +65,9 @@ export interface PatientRegistrationResponse {
     id: number;
     localMrnValue: string;
     firstName: string;
+    middleName?: string;
     lastName: string;
-    gender: 'male' | 'female' | 'other';
+    gender: 'male' | 'female' | 'other' | 'unknown';
     dateOfBirth: string;
     abhaId: string;
     abhaAddress: string;
@@ -76,12 +77,28 @@ export interface PatientRegistrationResponse {
     contactPhone: string;
     contactEmail: string;
     addressLine1: string;
+    addressLine2?: string;
     city: string;
     state: string;
     // Aadhaar normalization
     postalCode: string;
     relationship?: string;
     isDependent?: boolean;
+}
+
+export interface PatientUpdateRequest {
+    firstName: string;
+    middleName?: string;
+    lastName?: string;
+    gender: 'male' | 'female' | 'other' | 'unknown';
+    dateOfBirth: string;
+    contactPhone?: string;
+    contactEmail?: string;
+    addressLine1?: string;
+    addressLine2?: string;
+    city?: string;
+    state?: string;
+    postalCode?: string;
 }
 
 export interface Test {
@@ -233,9 +250,48 @@ export interface TestAnalyte {
     formula?: string;
 }
 
+export type RangeType =
+    | 'NUMERIC_RANGE'
+    | 'THRESHOLD'
+    | 'MULTI_TIER'
+    | 'PHASE_BASED'
+    | 'TITER'
+    | 'QUALITATIVE'
+    | 'SEMI_QUANTITATIVE';
+
+export interface RangeTier {
+    operator: 'BETWEEN' | 'LT' | 'LTE' | 'GT' | 'GTE' | 'EQ';
+    min?: number | null;
+    max?: number | null;
+    label: string;
+    flag: 'N' | 'L' | 'H' | 'LL' | 'HH' | 'A';
+    priority?: string;
+    autoComment?: string;
+    clinicalContext?: string;
+    reflexActionText?: string;
+}
+
+export interface ReferenceRangeSimulateResponse {
+    flag: string;
+    categoryLabel: string;
+    abnormal: boolean;
+    matchedRangeText: string;
+    scalePercent: number;
+    autoComment?: string;
+    clinicalContext?: string;
+    reflexActionText?: string;
+}
+
 export interface ReferenceRange {
     id: number;
     analyteId: string;
+    organizationId?: number | null;
+    rangeSource?: 'Global' | 'Organization';
+    rangeType?: RangeType;
+    conditionLabel?: string | null;
+    tiers?: RangeTier[];
+    titerThreshold?: number | null;
+    expectedText?: string | null;
     gender: 'male' | 'female' | null;
     minAgeYears: number | null;
     maxAgeYears: number | null;
@@ -269,6 +325,7 @@ export type InterpretationRule = {
   classification?: string;
   autoComment?: string;
   reflexActionText?: string;
+  clinicalContext?: string;
   priority?: string;
   createdAt?: string;
   updatedAt?: string;
@@ -535,6 +592,7 @@ export interface TestPackage {
     fastingRequired: boolean;
     tatHours: number;
     isActive: boolean;
+    highlightColor?: string | null;
     tests: PackageTestSummary[];
     createdAt?: string;
     updatedAt?: string;

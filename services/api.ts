@@ -6,3 +6,5 @@ export * from './api/patientApi';
 export * from './api/clinicalApi';
 export * from './api/billingApi';
 export * from './api/auditApi';
+export * from './api/remarkApi';
+export * from './api/walkInQueueApi';

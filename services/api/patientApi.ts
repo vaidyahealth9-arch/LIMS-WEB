@@ -1,5 +1,5 @@
 import { API_BASE_URL, fetchApi, fetchWithTimeout, getAuthHeaders, type Paginated } from '../httpClient';
-import type { Patient, PatientRegistrationResponse } from '../../types';
+import type { Patient, PatientRegistrationResponse, PatientUpdateRequest } from '../../types';
 export type { Paginated } from '../httpClient';
 
 // --- Patients ---
@@ -7,6 +7,17 @@ export type { Paginated } from '../httpClient';
 export const registerPatient = (data: any): Promise<PatientRegistrationResponse> => {
     return fetchApi<PatientRegistrationResponse>(`${API_BASE_URL}/patients/register`, {
         method: 'POST',
+        body: JSON.stringify(data),
+    });
+};
+
+export const getPatientById = (patientId: number): Promise<PatientRegistrationResponse> => {
+    return fetchApi<PatientRegistrationResponse>(`${API_BASE_URL}/patients/${patientId}`);
+};
+
+export const updatePatient = (patientId: number, data: PatientUpdateRequest): Promise<PatientRegistrationResponse> => {
+    return fetchApi<PatientRegistrationResponse>(`${API_BASE_URL}/patients/${patientId}`, {
+        method: 'PUT',
         body: JSON.stringify(data),
     });
 };

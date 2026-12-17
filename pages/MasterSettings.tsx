@@ -34,6 +34,8 @@ import AnalytesSettingsTab from '../components/master-settings/AnalytesSettingsT
 import PackagesSettingsTab from '../components/master-settings/PackagesSettingsTab';
 import ReferringDoctorsSettingsTab from '../components/master-settings/ReferringDoctorsSettingsTab';
 import RateCardsSettingsTab from '../components/master-settings/RateCardsSettingsTab';
+import RemarkPresetsSettingsTab from '../components/master-settings/RemarkPresetsSettingsTab';
+import QrBannerSettingsTab from '../components/master-settings/QrBannerSettingsTab';
 import AuditLogPanel from '../components/master-settings/AuditLogPanel';
 import PatientData from './PatientData';
 
@@ -50,6 +52,7 @@ import {
     Download,
     Tag,
     History,
+    QrCode,
 } from 'lucide-react';
 import { CollapsibleSubMenu } from '../components/common';
 
@@ -63,6 +66,8 @@ export type SettingsTabId =
     | 'referrals'
     | 'rate-cards'
     | 'patient-export'
+    | 'remark-presets'
+    | 'qr-banner'
     | 'audit-log';
 
 interface TabConfig {
@@ -93,7 +98,7 @@ export const MasterSettings: React.FC = () => {
         rawTab === 'users' ? 'staff' : (rawTab === 'branches' ? 'hospital' : (rawTab as SettingsTabId));
     
     const [activeTab, setActiveTab] = useState<SettingsTabId>(
-        ['hospital', 'staff', 'branding', 'catalog', 'analytes', 'packages', 'referrals', 'rate-cards', 'patient-export', 'audit-log'].includes(initialTab)
+        ['hospital', 'staff', 'branding', 'catalog', 'analytes', 'packages', 'referrals', 'rate-cards', 'patient-export', 'remark-presets', 'qr-banner', 'audit-log'].includes(initialTab)
             ? initialTab
             : 'hospital'
     );
@@ -200,6 +205,18 @@ export const MasterSettings: React.FC = () => {
             icon: FileText,
         },
         {
+            id: 'qr-banner',
+            label: 'Reception QR Banner',
+            description: 'Printable walk-in check-in & PHR onboarding poster',
+            icon: QrCode,
+        },
+        {
+            id: 'remark-presets',
+            label: 'Report Preset Remarks',
+            description: '1-click pathologist & lab remark chips',
+            icon: FileText,
+        },
+        {
             id: 'catalog',
             label: 'Test Catalog & Tariffs',
             description: 'Add/edit lab tests, pricing & turnaround times',
@@ -248,7 +265,7 @@ export const MasterSettings: React.FC = () => {
     ];
 
     return (
-        <div className="space-y-6">
+        <div className="w-full max-w-full space-y-6">
             {/* Executive Header Banner */}
             <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div className="flex items-center gap-4">
@@ -315,6 +332,7 @@ export const MasterSettings: React.FC = () => {
                         onRefresh={loadMasterData}
                     />
                 )}
+                {activeTab === 'remark-presets' && <RemarkPresetsSettingsTab />}
 
                 {activeTab === 'catalog' && (
                     <CatalogSettingsTab
@@ -360,6 +378,13 @@ export const MasterSettings: React.FC = () => {
 
                 {activeTab === 'patient-export' && (
                     <PatientData />
+                )}
+
+                {activeTab === 'qr-banner' && (
+                    <QrBannerSettingsTab
+                        currentLab={currentLab}
+                        branches={branches}
+                    />
                 )}
 
                 {activeTab === 'audit-log' && (

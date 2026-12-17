@@ -8,6 +8,7 @@ import { useNotifications } from '../services/NotificationContext';
 import { WorkflowStepper } from '../components/WorkflowStepper';
 import { UnifiedPrintModal } from '../components/actions';
 import { HealthPackageSelector, type SelectedTestEntry } from '../components/HealthPackageSelector';
+import { getPackageAccent } from '../utils/packageColors';
 
 const CreateTests: React.FC = () => {
     const navigate = useNavigate();
@@ -800,12 +801,23 @@ const CreateTests: React.FC = () => {
                                                     <div className="flex items-center flex-wrap gap-2">
                                                         <p className={`font-semibold ${isLockedSelection ? 'text-gray-500' : 'text-gray-800'}`}>{test.testName}</p>
                                                         {isExisting && <span className="text-[10px] px-2 py-0.5 bg-gray-200 text-gray-600 rounded">Existing Order</span>}
-                                                        {isFromPackage && (
-                                                            <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 bg-teal-50 text-teal-700 border border-teal-200 rounded-full">
-                                                                <Layers className="w-2.5 h-2.5" />
-                                                                {selectedEntry?.packageName || 'Package'}
-                                                            </span>
-                                                        )}
+                                                        {isFromPackage && (() => {
+                                                            const pkgColor = availablePackages.find(p => p.id === selectedEntry?.packageId)?.highlightColor;
+                                                            const pkgAccent = getPackageAccent(pkgColor);
+                                                            return (
+                                                                <span
+                                                                    className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 border rounded-full"
+                                                                    style={{
+                                                                        backgroundColor: pkgAccent.softBg,
+                                                                        color: pkgAccent.hex,
+                                                                        borderColor: pkgAccent.softBorder,
+                                                                    }}
+                                                                >
+                                                                    <Layers className="w-2.5 h-2.5" />
+                                                                    {selectedEntry?.packageName || 'Package'}
+                                                                </span>
+                                                            );
+                                                        })()}
                                                     </div>
                                                     {test.testCode && (
                                                         <p className="text-xs text-gray-500 mt-0.5">Code: {test.testCode}</p>
@@ -847,12 +859,23 @@ const CreateTests: React.FC = () => {
                                                         {testInfo.testName}
                                                     </p>
                                                     {isExisting && <span className="text-[10px] px-2 py-0.5 bg-gray-200 text-gray-600 rounded">Existing Order</span>}
-                                                    {isFromPackage && (
-                                                        <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 bg-teal-50 text-teal-700 border border-teal-200 rounded-full">
-                                                            <Layers className="w-2.5 h-2.5" />
-                                                            {testInfo.packageName}
-                                                        </span>
-                                                    )}
+                                                    {isFromPackage && (() => {
+                                                        const pkgColor = availablePackages.find(p => p.id === testInfo.packageId)?.highlightColor;
+                                                        const pkgAccent = getPackageAccent(pkgColor);
+                                                        return (
+                                                            <span
+                                                                className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 border rounded-full"
+                                                                style={{
+                                                                    backgroundColor: pkgAccent.softBg,
+                                                                    color: pkgAccent.hex,
+                                                                    borderColor: pkgAccent.softBorder,
+                                                                }}
+                                                            >
+                                                                <Layers className="w-2.5 h-2.5" />
+                                                                {testInfo.packageName}
+                                                            </span>
+                                                        );
+                                                    })()}
                                                 </div>
                                             </div>
                                             <div className="flex items-center gap-2">

@@ -5,10 +5,11 @@ import { Printer } from 'lucide-react';
 import type { Bill, Encounter } from '../../types';
 import { StatusBadge } from './StatusBadge';
 import { EncounterActionCards } from './EncounterActionCards';
+import { EncounterDetailsTab } from './EncounterDetailsTab';
 import { ActivityTimeline } from '../activity';
 import { getBarcodeImageDataUri } from '../../utils/barcodeUtils';
 
-export type DrawerTab = 'actions' | 'barcodes' | 'bill' | 'activity';
+export type DrawerTab = 'actions' | 'details' | 'barcodes' | 'bill' | 'activity';
 
 interface EncounterActionsDrawerProps {
     encounter: Encounter;
@@ -38,6 +39,7 @@ interface EncounterActionsDrawerProps {
     onPrintSingleBarcode?: (barcodeItem: any) => void;
     onPrintBill: (bill: Bill) => void;
     onUpdateBill: (encounter: Encounter) => Promise<void>;
+    onDetailsSaved?: () => Promise<void> | void;
     formatCurrency: (amount: number) => string;
     getDueAmount: (bill: Bill) => number;
     isBillSettledForUpdates: (bill: Bill) => boolean;
@@ -71,6 +73,7 @@ export const EncounterActionsDrawer: React.FC<EncounterActionsDrawerProps> = ({
     onPrintSingleBarcode,
     onPrintBill,
     onUpdateBill,
+    onDetailsSaved,
     formatCurrency,
     getDueAmount,
     isBillSettledForUpdates,
@@ -107,7 +110,7 @@ export const EncounterActionsDrawer: React.FC<EncounterActionsDrawerProps> = ({
                         </button>
                     </div>
                     <div className="mt-4 flex flex-wrap gap-1.5 rounded-xl bg-white/10 p-1 w-fit">
-                        {(['actions', 'barcodes', 'bill', 'activity'] as DrawerTab[]).map((tab) => (
+                        {(['actions', 'details', 'barcodes', 'bill', 'activity'] as DrawerTab[]).map((tab) => (
                             <button
                                 key={tab}
                                 type="button"
@@ -120,11 +123,13 @@ export const EncounterActionsDrawer: React.FC<EncounterActionsDrawerProps> = ({
                             >
                                 {tab === 'actions'
                                     ? 'Actions'
-                                    : tab === 'barcodes'
-                                      ? 'Barcodes'
-                                      : tab === 'bill'
-                                        ? 'Bill'
-                                        : 'Activity'}
+                                    : tab === 'details'
+                                      ? 'Details'
+                                      : tab === 'barcodes'
+                                        ? 'Barcodes'
+                                        : tab === 'bill'
+                                          ? 'Bill'
+                                          : 'Activity'}
                             </button>
                         ))}
                     </div>
@@ -370,6 +375,14 @@ export const EncounterActionsDrawer: React.FC<EncounterActionsDrawerProps> = ({
                                 </div>
                             )}
                         </div>
+                    )}
+
+                    {activeTab === 'details' && (
+                        <EncounterDetailsTab
+                            encounter={encounter}
+                            canEdit={isReceptionDeskRole}
+                            onDetailsSaved={onDetailsSaved ?? (() => {})}
+                        />
                     )}
 
                     {activeTab === 'activity' && (

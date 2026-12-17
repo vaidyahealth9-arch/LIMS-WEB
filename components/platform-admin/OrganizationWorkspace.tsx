@@ -23,7 +23,7 @@ export const OrganizationWorkspace: React.FC<OrganizationWorkspaceProps> = ({
     const [activeTab, setActiveTab] = useState<WorkspaceTab>('users');
 
     return (
-        <div className="space-y-5 max-w-7xl mx-auto">
+        <div className="w-full max-w-full space-y-6">
             {/* Top Bar with Back Button */}
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-white rounded-xl border border-slate-200 p-4 shadow-xs">
                 <div className="flex items-center gap-3">

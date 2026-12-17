@@ -2,7 +2,7 @@ import { ROLL_PRESET_SPECS, type BarcodePrintMode, type ThermalRollPreset } from
 
 export interface PrintIframeOptions {
     printableElement: HTMLElement;
-    printType: 'bill' | 'barcode' | 'report';
+    printType: 'bill' | 'barcode' | 'report' | 'banner';
     billFormat: 'a4' | 'thermal';
     includeHeader: boolean;
     invoiceNumber: string;

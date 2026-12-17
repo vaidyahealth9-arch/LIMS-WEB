@@ -350,3 +350,13 @@ export const updateSpecimenStatus = (specimenId: string, data: any): Promise<Spe
     });
 };
 
+export const updateEncounterReferringDoctor = (
+    encounterId: number,
+    data: { referenceDoctor: string; referringDoctorId?: number | null }
+): Promise<Encounter> => {
+    return fetchApi<Encounter>(`${API_BASE_URL}/encounters/${encounterId}/referring-doctor`, {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+    });
+};
+

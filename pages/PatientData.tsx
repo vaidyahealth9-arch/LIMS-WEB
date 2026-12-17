@@ -196,7 +196,7 @@ const PatientData: React.FC = () => {
     ];
 
     return (
-        <div className="w-full max-w-full space-y-5">
+        <div className="w-full max-w-full space-y-6">
             {/* Header & Export Action */}
             <div className="rounded-2xl bg-gradient-to-r from-cyan-600 via-teal-600 to-emerald-600 p-5 text-white shadow-md flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div className="flex items-center gap-3.5">

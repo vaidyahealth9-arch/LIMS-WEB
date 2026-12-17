@@ -50,6 +50,8 @@ export const PatientList: React.FC = () => {
         if (
             fresh &&
             (fresh.status !== w.selectedEncounterForActions.status ||
+                fresh.patientName !== w.selectedEncounterForActions.patientName ||
+                fresh.referenceDoctor !== w.selectedEncounterForActions.referenceDoctor ||
                 JSON.stringify(fresh.tests) !== JSON.stringify(w.selectedEncounterForActions.tests))
         ) {
             w.setSelectedEncounterForActions(fresh);
@@ -72,7 +74,7 @@ export const PatientList: React.FC = () => {
     }, [w.actionsDrawerTab, w.billDetailsData, w.selectedEncounterForActions]);
 
     return (
-        <div className="bg-gradient-to-br from-white to-cyan-50 p-6 rounded-xl shadow-lg border border-cyan-100">
+        <div className="w-full max-w-full bg-gradient-to-br from-white to-cyan-50 p-6 rounded-xl shadow-lg border border-cyan-100">
             <div className="mb-6">
                 <h2 className="text-3xl font-bold bg-gradient-to-r from-cyan-600 to-teal-600 bg-clip-text text-transparent mb-2">
                     Patient Encounters
@@ -210,6 +212,7 @@ export const PatientList: React.FC = () => {
                         await w.handleUpdateBill(enc);
                         await w.handleViewBill(enc);
                     }}
+                    onDetailsSaved={w.onEncounterUpdate}
                     formatCurrency={formatCurrency}
                     getDueAmount={getDueAmount}
                     isBillSettledForUpdates={isBillSettledForUpdates}

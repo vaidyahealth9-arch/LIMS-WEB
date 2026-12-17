@@ -1,7 +1,7 @@
 import React, { useState, useEffect, KeyboardEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { registerPatient, searchPatients, fetchPhrUser } from '../services/api';
-import type { PatientRegistrationResponse } from '../types';
+import { registerPatient, updatePatient, searchPatients, fetchPhrUser } from '../services/api';
+import type { PatientRegistrationResponse, PatientUpdateRequest } from '../types';
 import { useNotifications } from '../services/NotificationContext';
 import { WorkflowStepper } from '../components/WorkflowStepper';
 import {
@@ -10,6 +10,7 @@ import {
     PatientRegistrationForm,
     PatientSearchPanel,
     PhrFetchPanel,
+    WalkInQueuePanel,
     SearchFilter,
     SearchHistory,
 } from '../components/patient-registration';
@@ -22,6 +23,7 @@ const PatientRegistration: React.FC = () => {
 
     const [form, setForm] = useState<PatientFormData>(INITIAL_PATIENT_FORM);
     const [selectedPatient, setSelectedPatient] = useState<PatientRegistrationResponse | null>(null);
+    const [isFormDirty, setIsFormDirty] = useState(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
 
     // Search state
@@ -56,6 +58,7 @@ const PatientRegistration: React.FC = () => {
 
     const handleFieldChange = <K extends keyof PatientFormData>(field: K, value: PatientFormData[K]) => {
         setForm((prev) => ({ ...prev, [field]: value }));
+        setIsFormDirty(true);
         if (field === 'phone' && typeof value === 'string') {
             setPhrMobile(value);
         }
@@ -64,6 +67,7 @@ const PatientRegistration: React.FC = () => {
     const clearForm = () => {
         setForm(INITIAL_PATIENT_FORM);
         setSelectedPatient(null);
+        setIsFormDirty(false);
         setSearchQuery('');
         setSearchResults([]);
         setSearchError(null);
@@ -94,6 +98,13 @@ const PatientRegistration: React.FC = () => {
                     ? normalizedGender
                     : '';
 
+            const hadSelectedPatient = Boolean(selectedPatient);
+            setSelectedPatient(null);
+            setIsFormDirty(false);
+            setSearchQuery('');
+            setSearchResults([]);
+            setTotalPages(0);
+
             setForm((prev) => ({
                 ...prev,
                 firstName: phrData?.firstName || phrData?.givenName || '',
@@ -111,7 +122,9 @@ const PatientRegistration: React.FC = () => {
             addNotification({
                 type: 'success',
                 title: 'PHR Data Loaded',
-                message: 'Patient details fetched successfully. Please review and proceed.',
+                message: hadSelectedPatient
+                    ? 'PHR data loaded as a new registration. Previously selected patient was cleared to prevent overwriting.'
+                    : 'Patient details fetched successfully. Please review and proceed.',
                 persist: false,
             });
         } catch (error) {
@@ -128,6 +141,7 @@ const PatientRegistration: React.FC = () => {
 
     const handlePatientSelect = (patient: PatientRegistrationResponse) => {
         setSelectedPatient(patient);
+        setIsFormDirty(false);
         const normalizedGender = String(patient.gender || '').toLowerCase();
         setForm({
             firstName: patient.firstName || '',
@@ -283,8 +297,39 @@ const PatientRegistration: React.FC = () => {
             return;
         }
 
+        if (selectedPatient && !isFormDirty) {
+            if (goToEncounter) {
+                navigate('/encounter', { state: { patient: selectedPatient } });
+                clearForm();
+            } else {
+                addNotification({
+                    type: 'info',
+                    title: 'No Changes',
+                    message: 'No patient details were modified.',
+                    persist: false,
+                });
+            }
+            return;
+        }
+
+        if (selectedPatient && isFormDirty) {
+            const origDob = selectedPatient.dateOfBirth ? selectedPatient.dateOfBirth.split('T')[0] : '';
+            const identityChanged =
+                form.firstName.trim() !== (selectedPatient.firstName || '').trim() ||
+                form.lastName.trim() !== (selectedPatient.lastName || '').trim() ||
+                form.dateOfBirth !== origDob;
+            if (identityChanged) {
+                const confirmed = window.confirm(
+                    `You changed core identity fields (Name or Date of Birth) for ${selectedPatient.firstName} ${selectedPatient.lastName} (${selectedPatient.localMrnValue}).\n\nThis will update the existing patient record across all past encounters. Continue?`
+                );
+                if (!confirmed) {
+                    return;
+                }
+            }
+        }
+
         const patientData = {
-            id: selectedPatient?.id ?? null,
+            id: null,
             firstName: form.firstName.trim(),
             lastName: form.lastName.trim(),
             gender: form.gender,
@@ -302,7 +347,24 @@ const PatientRegistration: React.FC = () => {
 
         try {
             setIsSubmitting(true);
-            const response: PatientRegistrationResponse = await registerPatient(patientData);
+            let response: PatientRegistrationResponse;
+            if (selectedPatient) {
+                const updatePayload: PatientUpdateRequest = {
+                    firstName: form.firstName.trim(),
+                    lastName: form.lastName.trim(),
+                    gender: (form.gender || 'unknown') as PatientUpdateRequest['gender'],
+                    dateOfBirth: form.dateOfBirth,
+                    contactPhone: form.phone.trim(),
+                    contactEmail: form.email.trim() || undefined,
+                    addressLine1: form.address.trim() || undefined,
+                    city: form.city.trim() || undefined,
+                    state: form.state.trim() || undefined,
+                    postalCode: form.postalCode.trim() || undefined,
+                };
+                response = await updatePatient(selectedPatient.id, updatePayload);
+            } else {
+                response = await registerPatient(patientData);
+            }
             addNotification({
                 type: 'success',
                 title: selectedPatient ? 'Patient Updated' : 'Registration Successful',
@@ -347,6 +409,9 @@ const PatientRegistration: React.FC = () => {
                     <WorkflowStepper status="registration" hasTests={false} theme="dark" />
                 </div>
             </div>
+
+            {/* Walk-in QR Queue */}
+            <WalkInQueuePanel />
 
             {/* Compact Search & PHR Fetch Side-by-Side */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
@@ -415,6 +480,7 @@ const PatientRegistration: React.FC = () => {
                 <PatientRegistrationForm
                     form={form}
                     isEditing={Boolean(selectedPatient)}
+                    isDirty={isFormDirty}
                     isSubmitting={isSubmitting}
                     onFieldChange={handleFieldChange}
                     onClear={clearForm}

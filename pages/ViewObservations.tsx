@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { getObservationsForServiceRequest, getHistoricalObservationSeriesForServiceRequest, updateObservation, getEncounterById, getOrganizationById, getReportApprovalStatus, sendObservationsForVerification, approveObservations, downloadReport, getUsersByOrganization } from '../services/api';
+import { getObservationsForServiceRequest, getHistoricalObservationSeriesForServiceRequest, updateObservation, getEncounterById, getOrganizationById, getReportApprovalStatus, sendObservationsForVerification, approveObservations, downloadReport, getUsersByOrganization, getRemarkPresets, getServiceRequestTestRemarks, upsertServiceRequestTestRemark, type OrganizationRemarkPreset, type ServiceRequestTestRemark } from '../services/api';
 import { useNotifications } from '../services/NotificationContext';
 import type { Encounter, Organization, ReportApprovalStatus, User } from '../types';
 import { WorkflowStepper } from '../components/WorkflowStepper';
@@ -65,6 +65,8 @@ const ViewObservations: React.FC = () => {
     const [isPrintPreviewOpen, setIsPrintPreviewOpen] = useState(false);
     const [printReportBlob, setPrintReportBlob] = useState<Blob | null>(null);
     const [printReportTitle, setPrintReportTitle] = useState('Diagnostic Report');
+    const [remarkPresets, setRemarkPresets] = useState<OrganizationRemarkPreset[]>([]);
+    const [panelRemarksByTestId, setPanelRemarksByTestId] = useState<Record<number, ServiceRequestTestRemark>>({});
 
     const toggleGroupCollapse = (groupName: string) => {
         setCollapsedGroups(prev => ({
@@ -137,6 +139,44 @@ const ViewObservations: React.FC = () => {
             loadObservations();
             refreshReportApprovalStatus(true);
         }
+    };
+
+    useEffect(() => {
+        getRemarkPresets(true)
+            .then(setRemarkPresets)
+            .catch(() => setRemarkPresets([]));
+    }, []);
+
+    useEffect(() => {
+        if (!serviceRequest?.id) return;
+        getServiceRequestTestRemarks(serviceRequest.id)
+            .then((list) => {
+                const map: Record<number, ServiceRequestTestRemark> = {};
+                list.forEach((r) => {
+                    map[r.testId] = r;
+                });
+                setPanelRemarksByTestId(map);
+            })
+            .catch(() => setPanelRemarksByTestId({}));
+    }, [serviceRequest?.id]);
+
+    const handleSavePanelRemark = async (testId: number, remarkText: string) => {
+        if (!serviceRequest?.id) return;
+        const saved = await upsertServiceRequestTestRemark(serviceRequest.id, testId, remarkText);
+        setPanelRemarksByTestId((prev) => {
+            const next = { ...prev };
+            if (saved) {
+                next[testId] = saved;
+            } else {
+                delete next[testId];
+            }
+            return next;
+        });
+        addNotification({
+            type: 'success',
+            title: 'Remark Updated',
+            message: saved ? 'Pathologist / lab remark saved for report.' : 'Panel remark cleared.',
+        });
     };
 
     useEffect(() => {
@@ -807,6 +847,9 @@ const ViewObservations: React.FC = () => {
                                 onCommentsChange={handleCommentsChange}
                                 onSave={handleSave}
                                 onToggleEditMode={toggleEditMode}
+                                remarkPresets={remarkPresets}
+                                panelRemarksByTestId={panelRemarksByTestId}
+                                onSavePanelRemark={handleSavePanelRemark}
                             />
                             <ReportApprovalBar
                                 reportApprovalStatus={reportApprovalStatus}

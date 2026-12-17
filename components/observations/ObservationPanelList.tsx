@@ -1,5 +1,7 @@
 import React from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
+import type { OrganizationRemarkPreset, ServiceRequestTestRemark } from '../../services/api';
+import { PanelRemarkEditor } from './PanelRemarkEditor';
 import {
     getCodedOptionsForObservation,
     getObservationCompositeKey,
@@ -19,6 +21,9 @@ interface ObservationPanelListProps {
     onCommentsChange: (index: number, comments: string) => void;
     onSave: (index: number) => void;
     onToggleEditMode: (index: number) => void;
+    remarkPresets?: OrganizationRemarkPreset[];
+    panelRemarksByTestId?: Record<number, ServiceRequestTestRemark>;
+    onSavePanelRemark?: (testId: number, remarkText: string) => Promise<void>;
 }
 
 export const ObservationPanelList: React.FC<ObservationPanelListProps> = ({
@@ -33,6 +38,9 @@ export const ObservationPanelList: React.FC<ObservationPanelListProps> = ({
     onCommentsChange,
     onSave,
     onToggleEditMode,
+    remarkPresets = [],
+    panelRemarksByTestId = {},
+    onSavePanelRemark,
 }) => (
     <>
         <div className="flex items-center justify-between flex-wrap gap-3 pb-3 border-b border-gray-200 mb-4">
@@ -211,6 +219,23 @@ export const ObservationPanelList: React.FC<ObservationPanelListProps> = ({
                                 </table>
                             </div>
                         )}
+                        {!isCollapsed && onSavePanelRemark && (() => {
+                            const rawTestId = testObservations[0]?.obs?.testId ?? testObservations[0]?.obs?.parentTestId;
+                            const numericTestId = rawTestId !== undefined && rawTestId !== null ? Number(rawTestId) : NaN;
+                            if (!Number.isFinite(numericTestId)) return null;
+                            const existing = panelRemarksByTestId[numericTestId];
+                            return (
+                                <PanelRemarkEditor
+                                    testId={numericTestId}
+                                    testName={testName}
+                                    initialRemark={existing?.remarkText || ''}
+                                    authorName={existing?.authorName}
+                                    presets={remarkPresets}
+                                    isLocked={isReportLocked}
+                                    onSaveRemark={onSavePanelRemark}
+                                />
+                            );
+                        })()}
                     </div>
                 );
             })}

@@ -248,7 +248,7 @@ export const BillList: React.FC = () => {
     ];
 
     return (
-        <div className="bg-gradient-to-br from-white to-cyan-50 p-6 rounded-xl shadow-lg border border-cyan-100">
+        <div className="w-full max-w-full bg-gradient-to-br from-white to-cyan-50 p-6 rounded-xl shadow-lg border border-cyan-100">
             <div className="mb-6">
                 <h2 className="text-3xl font-bold bg-gradient-to-r from-cyan-600 to-teal-600 bg-clip-text text-transparent mb-1">
                     Bills

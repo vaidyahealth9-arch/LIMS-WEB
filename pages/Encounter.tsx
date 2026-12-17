@@ -136,7 +136,7 @@ const Encounter: React.FC = () => {
                 </div>
             </div>
 
-            <div className="bg-white p-8 rounded-xl shadow-lg w-full max-w-7xl mx-auto">
+            <div className="bg-white p-6 sm:p-8 rounded-xl shadow-lg w-full">
             
             {createdEncounter && (
                 <div className="mb-6 p-6 border-2 border-emerald-300 rounded-xl bg-gradient-to-r from-emerald-50 to-teal-50 shadow-sm">

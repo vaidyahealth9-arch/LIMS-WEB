@@ -32,8 +32,16 @@ export const addTestAnalyte = (data: any): Promise<TestAnalyte> => {
     });
 };
 
-export const getReferenceRangesByAnalyte = (analyteId: number): Promise<ReferenceRange[]> => {
-    return fetchApi<ReferenceRange[]>(`${API_BASE_URL}/reference-ranges/by-analyte/${analyteId}`);
+export const getReferenceRangesByAnalyte = (analyteId: number, organizationId?: number): Promise<ReferenceRange[]> => {
+    const query = organizationId ? `?organizationId=${organizationId}` : '';
+    return fetchApi<ReferenceRange[]>(`${API_BASE_URL}/reference-ranges/by-analyte/${analyteId}${query}`);
+};
+
+export const simulateReferenceRange = (data: Record<string, any>): Promise<import('../../types').ReferenceRangeSimulateResponse> => {
+    return fetchApi<import('../../types').ReferenceRangeSimulateResponse>(`${API_BASE_URL}/reference-ranges/simulate`, {
+        method: 'POST',
+        body: JSON.stringify(data),
+    });
 };
 
 export const addReferenceRange = (data: any): Promise<ReferenceRange> => {
@@ -123,6 +131,12 @@ export const updateInterpretationRule = (ruleId: number, data: Partial<Interpret
 
 export const deleteInterpretationRule = (ruleId: number): Promise<void> => {
     return fetchApi<void>(`${API_BASE_URL}/interpretation-rules/${ruleId}`, {
+        method: 'DELETE',
+    });
+};
+
+export const deleteGlobalInterpretationRule = (ruleId: number): Promise<void> => {
+    return fetchApi<void>(`${API_BASE_URL}/test-interpretation-rules/${ruleId}`, {
         method: 'DELETE',
     });
 };
