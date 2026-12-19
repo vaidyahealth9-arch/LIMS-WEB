@@ -177,10 +177,12 @@ export const MasterSettings: React.FC = () => {
     }, [labOrgId]);
 
     const doctorsList = useMemo(() => {
-        return staffList.filter((u) => {
-            const role = u.roles?.[0];
-            return role === 'PATHOLOGIST' || role === 'DOCTOR' || role === 'ADMIN';
-        });
+        return staffList.filter((u) =>
+            (u.roles || []).some((r) => {
+                const role = r?.toUpperCase();
+                return role === 'PATHOLOGIST' || role === 'DOCTOR' || role === 'ADMIN';
+            })
+        );
     }, [staffList]);
 
     const tabs: TabConfig[] = [

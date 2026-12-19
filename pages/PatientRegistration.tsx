@@ -10,7 +10,6 @@ import {
     PatientRegistrationForm,
     PatientSearchPanel,
     PhrFetchPanel,
-    WalkInQueuePanel,
     SearchFilter,
     SearchHistory,
 } from '../components/patient-registration';
@@ -409,9 +408,6 @@ const PatientRegistration: React.FC = () => {
                     <WorkflowStepper status="registration" hasTests={false} theme="dark" />
                 </div>
             </div>
-
-            {/* Walk-in QR Queue */}
-            <WalkInQueuePanel />
 
             {/* Compact Search & PHR Fetch Side-by-Side */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">

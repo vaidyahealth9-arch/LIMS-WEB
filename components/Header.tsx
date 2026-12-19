@@ -208,7 +208,9 @@ const Header: React.FC<{ user: { username: string, roles: string[], organization
                             onClick={() => setIsDropdownOpen(!isDropdownOpen)}
                             className="ml-3 focus:outline-none focus:ring-2 focus:ring-cyan-500 rounded-full"
                         >
-                            <img className="w-10 h-10 rounded-full object-cover border-2 border-gray-200 hover:border-cyan-400 transition-colors" src="https://picsum.photos/100" alt="User" />
+                            <div className="w-10 h-10 rounded-full bg-cyan-600 text-white font-bold text-sm flex items-center justify-center border-2 border-gray-200 hover:border-cyan-400 transition-colors">
+                                {(user.username || 'U').slice(0, 2).toUpperCase()}
+                            </div>
                         </button>
 
                         {/* Dropdown Menu */}

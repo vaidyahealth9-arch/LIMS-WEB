@@ -6,7 +6,7 @@ import { isSuperAdminRole } from '../services/roleAccess';
 import BlockingOverlay from './BlockingOverlay';
 
 const SubscriptionGuard = () => {
-    const { isSubscribed, loading } = useSubscription();
+    const { isSubscribed, loading, error, refreshSubscription } = useSubscription();
     const location = useLocation();
     const { user } = useAuth();
     const isSuperAdmin = isSuperAdminRole(Array.isArray(user?.roles) ? user.roles : []);
@@ -24,12 +24,25 @@ const SubscriptionGuard = () => {
         return <Outlet />;
     }
 
-    return (
-        <>
-            <Outlet />
-            {!isSubscribed && <BlockingOverlay />}
-        </>
-    );
+    if (error) {
+        return (
+            <>
+                <div className="bg-amber-50 border-b border-amber-200 px-4 py-2 text-xs text-amber-800 flex items-center justify-between">
+                    <span>Unable to verify subscription status right now due to a network error.</span>
+                    <button type="button" onClick={() => refreshSubscription()} className="font-semibold underline hover:text-amber-900">
+                        Retry
+                    </button>
+                </div>
+                <Outlet />
+            </>
+        );
+    }
+
+    if (!isSubscribed) {
+        return <BlockingOverlay />;
+    }
+
+    return <Outlet />;
 };
 
 export default SubscriptionGuard;

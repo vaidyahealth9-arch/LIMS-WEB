@@ -186,11 +186,13 @@ export const PatientRegistrationForm: React.FC<PatientRegistrationFormProps> = (
                                         onChange={(e) => onFieldChange('relationship', e.target.value)}
                                         className="block w-full py-2 px-3 border border-cyan-300 bg-white rounded-lg text-sm focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500"
                                     >
+                                        <option value="spouse">Spouse</option>
                                         <option value="child">Child</option>
                                         <option value="father">Father</option>
                                         <option value="mother">Mother</option>
-                                        <option value="spouse">Spouse</option>
-                                        <option value="other">Other Relative</option>
+                                        <option value="parent">Parent</option>
+                                        <option value="sibling">Sibling</option>
+                                        <option value="other">Other</option>
                                     </select>
                                 </div>
                             )}

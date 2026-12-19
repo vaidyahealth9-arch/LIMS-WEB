@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import { navLinks } from '../constants';
 import { useAuth } from '../services/AuthContext';
 import { canAccessPathForRoles } from '../services/roleAccess';
+import { getTodayWalkInQueue } from '../services/api';
 import {
     Home,
     UserPlus,
@@ -15,6 +16,7 @@ import {
     ChevronLeft,
     ChevronRight,
     Shield,
+    QrCode,
 } from 'lucide-react';
 
 const Icon: React.FC<{ name: string; className?: string }> = ({ name, className = 'w-5 h-5 flex-shrink-0' }) => {
@@ -36,6 +38,8 @@ const Icon: React.FC<{ name: string; className?: string }> = ({ name, className 
             return <Settings className={className} />;
         case 'credit-card':
             return <CreditCard className={className} />;
+        case 'qr-code':
+            return <QrCode className={className} />;
         default:
             return <Shield className={className} />;
     }
@@ -55,6 +59,30 @@ export const Sidebar: React.FC = () => {
 
     const currentRoles = Array.isArray(user?.roles) ? user.roles : [];
     const allowedLinks = navLinks.filter((link) => canAccessPathForRoles(link.path, currentRoles));
+    const canViewQueue = canAccessPathForRoles('/walkin-queue', currentRoles);
+    const [queueCount, setQueueCount] = useState<number>(0);
+
+    useEffect(() => {
+        if (!canViewQueue || !user) return;
+        let cancelled = false;
+        const fetchCount = () => {
+            getTodayWalkInQueue()
+                .then((list) => {
+                    if (!cancelled && Array.isArray(list)) {
+                        setQueueCount(list.length);
+                    }
+                })
+                .catch(() => {
+                    // Silent on sidebar poll
+                });
+        };
+        fetchCount();
+        const timer = setInterval(fetchCount, 15000);
+        return () => {
+            cancelled = true;
+            clearInterval(timer);
+        };
+    }, [canViewQueue, user]);
 
     return (
         <aside
@@ -123,7 +151,14 @@ export const Sidebar: React.FC = () => {
                                 name={link.icon}
                                 className={`w-4 h-4 transition-transform group-hover:scale-110 flex-shrink-0`}
                             />
-                            {!isCollapsed && <span className="truncate">{link.name}</span>}
+                            {!isCollapsed && (
+                                <span className="truncate flex-1">{link.name}</span>
+                            )}
+                            {!isCollapsed && link.path === '/walkin-queue' && queueCount > 0 && (
+                                <span className="ml-auto px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-cyan-600 text-white">
+                                    {queueCount}
+                                </span>
+                            )}
                         </NavLink>
                     ))}
                 </nav>

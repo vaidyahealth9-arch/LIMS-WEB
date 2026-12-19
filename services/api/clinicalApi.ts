@@ -128,13 +128,16 @@ export const downloadReport = async (
 
     if (!response.ok) {
         const errorText = await response.text().catch(() => '');
+        let message = errorText || `HTTP error! status: ${response.status}`;
         try {
             const parsed = errorText ? JSON.parse(errorText) : null;
-            const message = parsed?.message || parsed?.error || `HTTP error! status: ${response.status}`;
-            throw new Error(message);
+            if (parsed?.message || parsed?.error) {
+                message = parsed.message || parsed.error;
+            }
         } catch {
-            throw new Error(errorText || `HTTP error! status: ${response.status}`);
+            // Non-JSON error response; keep fallback message
         }
+        throw new Error(message);
     }
 
     return response.blob();
@@ -161,13 +164,16 @@ export const downloadReportByLocalValue = async (
 
     if (!response.ok) {
         const errorText = await response.text().catch(() => '');
+        let message = errorText || `HTTP error! status: ${response.status}`;
         try {
             const parsed = errorText ? JSON.parse(errorText) : null;
-            const message = parsed?.message || parsed?.error || `HTTP error! status: ${response.status}`;
-            throw new Error(message);
+            if (parsed?.message || parsed?.error) {
+                message = parsed.message || parsed.error;
+            }
         } catch {
-            throw new Error(errorText || `HTTP error! status: ${response.status}`);
+            // Non-JSON error response; keep fallback message
         }
+        throw new Error(message);
     }
 
     return response.blob();

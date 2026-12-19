@@ -127,8 +127,11 @@ export const uploadFile = async (file: File): Promise<{ url: string }> => {
         const errorText = await response.text();
         try {
             const errorData = JSON.parse(errorText);
-            throw new Error(errorData.message || `Upload failed (Status ${response.status})`);
-        } catch {
+            throw new Error(errorData.message || errorData.error || `Upload failed (Status ${response.status})`);
+        } catch (parseErr) {
+            if (parseErr instanceof Error && !(parseErr instanceof SyntaxError)) {
+                throw parseErr;
+            }
             throw new Error(errorText || `Upload failed (Status ${response.status})`);
         }
     }

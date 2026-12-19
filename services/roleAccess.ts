@@ -11,8 +11,21 @@ const isAdminRole = (roles: string[] = []): boolean => normalizeRoles(roles).inc
 
 export const isSuperAdminRole = (roles: string[] = []): boolean => normalizeRoles(roles).includes('SUPER_ADMIN');
 
+const STAFF_COMMON_PATHS = new Set([
+    '/register-patient',
+    '/walkin-queue',
+    '/patient-list',
+    '/billing',
+    '/entry-verify',
+    '/encounter',
+    '/create-tests',
+    '/view-observations',
+    '/patient-data',
+]);
+
 export const canAccessPathForRoles = (path: string, roles: string[] = []): boolean => {
     const normalizedPath = path === '' ? '/' : path;
+    const normalized = normalizeRoles(roles);
 
     if (normalizedPath === '/platform-admin') {
         return isSuperAdminRole(roles);
@@ -30,17 +43,15 @@ export const canAccessPathForRoles = (path: string, roles: string[] = []): boole
         return normalizedPath === '/entry-verify' || normalizedPath === '/view-observations';
     }
 
-    if (
-        normalizedPath === '/' ||
-        normalizedPath === '/lab-management' ||
-        normalizedPath === '/user-management' ||
-        normalizedPath === '/master-settings' ||
-        normalizedPath === '/subscription'
-    ) {
-        return false;
+    if (normalized.includes('RECEPTIONIST') || normalized.includes('TECHNICIAN') || normalized.includes('LAB_TECHNICIAN')) {
+        return STAFF_COMMON_PATHS.has(normalizedPath);
     }
 
-    return true;
+    if (normalized.includes('ACCOUNTANT')) {
+        return normalizedPath === '/billing' || normalizedPath === '/patient-list';
+    }
+
+    return false;
 };
 
 export const getDefaultPathForRoles = (roles: string[] = []): string => {

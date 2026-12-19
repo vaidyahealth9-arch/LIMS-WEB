@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import QRCode from 'qrcode';
 import { Printer, QrCode, Copy, Check } from 'lucide-react';
 import type { Organization } from '../../types';
-import { getWalkInQueueConfig } from '../../services/api';
+import { getDefaultPhrWebUrl, resolvePhrWebUrl } from '../../services/api';
 import { UnifiedPrintModal } from '../actions/UnifiedPrintModal';
 
 interface QrBannerSettingsTabProps {
@@ -25,36 +25,13 @@ export const QrBannerSettingsTab: React.FC<QrBannerSettingsTabProps> = ({
     }, [currentLab, branches]);
 
     const [selectedOrgId, setSelectedOrgId] = useState<number>(currentLab?.id || 1);
-    const [phrBaseUrl, setPhrBaseUrl] = useState<string>(() => {
-        const envUrl = (import.meta as any).env?.VITE_PHR_WEB_URL;
-        if (envUrl) return envUrl;
-        if (typeof window !== 'undefined' && window.location.hostname.includes('vaidyahealth.com')) {
-            return window.location.hostname.startsWith('dev.')
-                ? 'https://dev.phr.vaidyahealth.com'
-                : 'https://phr.vaidyahealth.com';
-        }
-        return 'http://localhost:5173';
-    });
+    const [phrBaseUrl, setPhrBaseUrl] = useState<string>(getDefaultPhrWebUrl);
     const [qrDataUrl, setQrDataUrl] = useState<string>('');
     const [copied, setCopied] = useState(false);
     const [showPrintModal, setShowPrintModal] = useState(false);
 
     useEffect(() => {
-        getWalkInQueueConfig()
-            .then((cfg) => {
-                const url = cfg?.phrWebUrl?.trim();
-                if (!url) return;
-                const isLocalFallback = url.includes('localhost') || url.includes('127.0.0.1');
-                const isProdHost =
-                    typeof window !== 'undefined' &&
-                    !['localhost', '127.0.0.1'].includes(window.location.hostname);
-                if (!(isLocalFallback && isProdHost)) {
-                    setPhrBaseUrl(url);
-                }
-            })
-            .catch(() => {
-                // Keep env/hostname fallback if backend config endpoint is unavailable
-            });
+        void resolvePhrWebUrl().then(setPhrBaseUrl);
     }, []);
 
     useEffect(() => {

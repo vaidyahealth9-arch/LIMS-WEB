@@ -5,6 +5,7 @@ import Header from './components/Header';
 import PrivateRoute from './components/PrivateRoute';
 import SubscriptionGuard from './components/SubscriptionGuard';
 import NotificationPanel from './components/NotificationPanel';
+import ErrorBoundary from './components/ErrorBoundary';
 import { AuthProvider, useAuth } from './services/AuthContext';
 import { SubscriptionProvider } from './services/SubscriptionContext';
 import { NotificationProvider } from './services/NotificationContext';
@@ -12,6 +13,7 @@ import { canAccessPathForRoles, getDefaultPathForRoles } from './services/roleAc
 
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const PatientRegistration = lazy(() => import('./pages/PatientRegistration'));
+const WalkInQueue = lazy(() => import('./pages/WalkInQueue'));
 const PatientList = lazy(() => import('./pages/PatientList').then((m) => ({ default: m.PatientList })));
 const BillList = lazy(() => import('./pages/BillList').then((m) => ({ default: m.BillList })));
 const TestEntry = lazy(() => import('./pages/TestEntry'));
@@ -56,6 +58,7 @@ const MainLayout = () => {
                         <Routes>
                             <Route path="/" element={<GuardedRoute path="/" element={<Dashboard />} />} />
                             <Route path="/register-patient" element={<GuardedRoute path="/register-patient" element={<PatientRegistration />} />} />
+                            <Route path="/walkin-queue" element={<GuardedRoute path="/walkin-queue" element={<WalkInQueue />} />} />
                             <Route path="/patient-list" element={<GuardedRoute path="/patient-list" element={<PatientList />} />} />
                             <Route path="/billing" element={<GuardedRoute path="/billing" element={<BillList />} />} />
                             {/* Collection Centre / Transit Manifests feature deferred from this release
@@ -87,25 +90,27 @@ const MainLayout = () => {
 
 const App: React.FC = () => {
     return (
-        <AuthProvider>
-            <SubscriptionProvider>
-                <NotificationProvider>
-                    <HashRouter>
-                        <NotificationPanel />
-                        <Suspense fallback={<RouteFallback />}>
-                            <Routes>
-                                <Route path="/login" element={<LoginPage />} />
-                                <Route element={<PrivateRoute />}>
-                                    <Route element={<SubscriptionGuard />}>
-                                        <Route path="/*" element={<MainLayout />} />
+        <ErrorBoundary>
+            <AuthProvider>
+                <SubscriptionProvider>
+                    <NotificationProvider>
+                        <HashRouter>
+                            <NotificationPanel />
+                            <Suspense fallback={<RouteFallback />}>
+                                <Routes>
+                                    <Route path="/login" element={<LoginPage />} />
+                                    <Route element={<PrivateRoute />}>
+                                        <Route element={<SubscriptionGuard />}>
+                                            <Route path="/*" element={<MainLayout />} />
+                                        </Route>
                                     </Route>
-                                </Route>
-                            </Routes>
-                        </Suspense>
-                    </HashRouter>
-                </NotificationProvider>
-            </SubscriptionProvider>
-        </AuthProvider>
+                                </Routes>
+                            </Suspense>
+                        </HashRouter>
+                    </NotificationProvider>
+                </SubscriptionProvider>
+            </AuthProvider>
+        </ErrorBoundary>
     );
 };
 

@@ -3,16 +3,32 @@ import type { Organization, User } from '../../types';
 import { updateOrganizationReportBranding, uploadFile, updateUser } from '../../services/api';
 import { useNotifications } from '../../services/NotificationContext';
 import {
-    FileText,
     UploadCloud,
     Trash2,
     CheckCircle2,
     AlertCircle,
     Eye,
-    Tag,
-    Sliders,
     PenTool,
 } from 'lucide-react';
+import { BrandingA4PreviewModal } from './BrandingA4PreviewModal';
+
+const A4_WIDTH_MM = 210;
+const DEFAULT_HEADER_HEIGHT_MM = 34;
+const DEFAULT_FOOTER_HEIGHT_MM = 25;
+const MARGIN_GAP_MM = 4;
+
+const measureImageRecommendedHeightMm = (src: string, min: number, max: number): Promise<number | null> =>
+    new Promise((resolve) => {
+        if (!src) return resolve(null);
+        const img = new Image();
+        img.onload = () => {
+            if (!img.naturalWidth || !img.naturalHeight) return resolve(null);
+            const raw = Math.round(A4_WIDTH_MM * (img.naturalHeight / img.naturalWidth));
+            resolve(Math.max(min, Math.min(max, raw)));
+        };
+        img.onerror = () => resolve(null);
+        img.src = src;
+    });
 
 interface BrandingSettingsTabProps {
     currentLab: Organization | null;
@@ -29,10 +45,13 @@ export const BrandingSettingsTab: React.FC<BrandingSettingsTabProps> = ({
 
     const [headerImage, setHeaderImage] = useState<string>('');
     const [footerImage, setFooterImage] = useState<string>('');
-    const [topMargin, setTopMargin] = useState<number>(35);
-    const [bottomMargin, setBottomMargin] = useState<number>(25);
-    const [headerHeight, setHeaderHeight] = useState<number>(100);
-    const [footerHeight, setFooterHeight] = useState<number>(60);
+    const [topMargin, setTopMargin] = useState<number>(DEFAULT_HEADER_HEIGHT_MM + MARGIN_GAP_MM);
+    const [bottomMargin, setBottomMargin] = useState<number>(DEFAULT_FOOTER_HEIGHT_MM + MARGIN_GAP_MM);
+    const [headerHeight, setHeaderHeight] = useState<number>(DEFAULT_HEADER_HEIGHT_MM);
+    const [footerHeight, setFooterHeight] = useState<number>(DEFAULT_FOOTER_HEIGHT_MM);
+    const [recommendedHeaderHeight, setRecommendedHeaderHeight] = useState<number | null>(null);
+    const [recommendedFooterHeight, setRecommendedFooterHeight] = useState<number | null>(null);
+    const [isPreviewOpen, setIsPreviewOpen] = useState<boolean>(false);
     const [gstNumber, setGstNumber] = useState<string>('');
     const [showHeader, setShowHeader] = useState<boolean>(true);
     const [showFooter, setShowFooter] = useState<boolean>(true);
@@ -49,10 +68,10 @@ export const BrandingSettingsTab: React.FC<BrandingSettingsTabProps> = ({
         if (currentLab) {
             setHeaderImage(currentLab.reportHeaderImage || '');
             setFooterImage(currentLab.reportFooterImage || '');
-            setTopMargin(currentLab.reportHeaderMarginMm ?? (currentLab as any).reportTopMargin ?? 35);
-            setBottomMargin(currentLab.reportFooterMarginMm ?? (currentLab as any).reportBottomMargin ?? 25);
-            setHeaderHeight(currentLab.reportHeaderHeightMm ?? (currentLab as any).reportHeaderHeight ?? 100);
-            setFooterHeight(currentLab.reportFooterHeightMm ?? (currentLab as any).reportFooterHeight ?? 60);
+            setTopMargin(currentLab.reportHeaderMarginMm ?? (currentLab as any).reportTopMargin ?? DEFAULT_HEADER_HEIGHT_MM + MARGIN_GAP_MM);
+            setBottomMargin(currentLab.reportFooterMarginMm ?? (currentLab as any).reportBottomMargin ?? DEFAULT_FOOTER_HEIGHT_MM + MARGIN_GAP_MM);
+            setHeaderHeight(currentLab.reportHeaderHeightMm ?? (currentLab as any).reportHeaderHeight ?? DEFAULT_HEADER_HEIGHT_MM);
+            setFooterHeight(currentLab.reportFooterHeightMm ?? (currentLab as any).reportFooterHeight ?? DEFAULT_FOOTER_HEIGHT_MM);
             setGstNumber(currentLab.gstin ?? (currentLab as any).gstNumber ?? '');
             setShowHeader((currentLab as any).showHeader ?? true);
             setShowFooter((currentLab as any).showFooter ?? true);
@@ -64,20 +83,59 @@ export const BrandingSettingsTab: React.FC<BrandingSettingsTabProps> = ({
     }, [currentLab]);
 
     useEffect(() => {
-        if (doctors.length > 0 && selectedDoctorId === '') {
-            setSelectedDoctorId(doctors[0].id);
-            setSignaturePreview(doctors[0].practitioner?.signatureUrl || '');
+        if (doctors.length === 0) {
+            setSelectedDoctorId('');
+            setSignaturePreview('');
+            return;
         }
-    }, [doctors]);
+        const currentDoc = doctors.find((d) => d.id === selectedDoctorId) || doctors[0];
+        if (currentDoc.id !== selectedDoctorId) {
+            setSelectedDoctorId(currentDoc.id);
+        }
+        setSignaturePreview(currentDoc.practitionerSignatureImage || '');
+    }, [doctors, selectedDoctorId]);
 
     const handleDoctorChange = (id: number) => {
         setSelectedDoctorId(id);
         const doc = doctors.find((d) => d.id === id);
-        setSignaturePreview(doc?.practitioner?.signatureUrl || '');
+        setSignaturePreview(doc?.practitionerSignatureImage || '');
+    };
+
+    useEffect(() => {
+        let cancelled = false;
+        measureImageRecommendedHeightMm(headerImage, 10, 100).then((h) => {
+            if (!cancelled) setRecommendedHeaderHeight(h);
+        });
+        return () => { cancelled = true; };
+    }, [headerImage]);
+
+    useEffect(() => {
+        let cancelled = false;
+        measureImageRecommendedHeightMm(footerImage, 10, 80).then((h) => {
+            if (!cancelled) setRecommendedFooterHeight(h);
+        });
+        return () => { cancelled = true; };
+    }, [footerImage]);
+
+    const applyRecommendedHeader = () => {
+        if (!recommendedHeaderHeight) return;
+        setHeaderHeight(recommendedHeaderHeight);
+        if (topMargin < recommendedHeaderHeight) {
+            setTopMargin(recommendedHeaderHeight + MARGIN_GAP_MM);
+        }
+    };
+
+    const applyRecommendedFooter = () => {
+        if (!recommendedFooterHeight) return;
+        setFooterHeight(recommendedFooterHeight);
+        if (bottomMargin < recommendedFooterHeight) {
+            setBottomMargin(recommendedFooterHeight + MARGIN_GAP_MM);
+        }
     };
 
     const handleUploadBanner = async (e: React.ChangeEvent<HTMLInputElement>, kind: 'header' | 'footer') => {
         const file = e.target.files?.[0];
+        e.target.value = '';
         if (!file) return;
 
         if (file.size > 3 * 1024 * 1024) {
@@ -91,15 +149,27 @@ export const BrandingSettingsTab: React.FC<BrandingSettingsTabProps> = ({
 
         try {
             const { url } = await uploadFile(file);
-            if (kind === 'header') {
+            const isHeader = kind === 'header';
+            const recHeight = await measureImageRecommendedHeightMm(url, 10, isHeader ? 100 : 80);
+            if (isHeader) {
                 setHeaderImage(url);
+                if (recHeight) {
+                    setHeaderHeight(recHeight);
+                    setTopMargin(recHeight + MARGIN_GAP_MM);
+                }
             } else {
                 setFooterImage(url);
+                if (recHeight) {
+                    setFooterHeight(recHeight);
+                    setBottomMargin(recHeight + MARGIN_GAP_MM);
+                }
             }
             addNotification({
                 type: 'success',
                 title: 'Upload Successful',
-                message: `${kind === 'header' ? 'Letterhead banner' : 'Footer banner'} uploaded. Click "Save Branding Settings" to commit.`,
+                message: recHeight
+                    ? `${isHeader ? 'Header' : 'Footer'} uploaded and auto-fitted to ${recHeight} mm height. Click "Preview A4 Layout" to verify, then save.`
+                    : `${isHeader ? 'Letterhead banner' : 'Footer banner'} uploaded. Click "Save Branding Settings" to commit.`,
             });
         } catch (err: any) {
             addNotification({
@@ -146,6 +216,7 @@ export const BrandingSettingsTab: React.FC<BrandingSettingsTabProps> = ({
 
     const handleUploadSignature = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
+        e.target.value = '';
         if (!file || !selectedDoctorId) return;
 
         try {
@@ -154,7 +225,7 @@ export const BrandingSettingsTab: React.FC<BrandingSettingsTabProps> = ({
             addNotification({
                 type: 'success',
                 title: 'Signature Uploaded',
-                message: 'Signature uploaded. Click "Commit Signature" to assign to the doctor.',
+                message: 'Signature uploaded. Click "Commit Doctor Signature" to assign to the doctor.',
             });
         } catch (err: any) {
             addNotification({
@@ -165,24 +236,26 @@ export const BrandingSettingsTab: React.FC<BrandingSettingsTabProps> = ({
         }
     };
 
+    const selectedDoctor = doctors.find((d) => d.id === selectedDoctorId) || null;
+    const savedSignature = selectedDoctor?.practitionerSignatureImage || '';
+    const hasSignatureChanges = signaturePreview !== savedSignature;
+
     const handleCommitSignature = async () => {
-        if (!selectedDoctorId) return;
-        const doc = doctors.find((d) => d.id === selectedDoctorId);
-        if (!doc) return;
+        if (!selectedDoctor) return;
 
         setIsSavingSignature(true);
         try {
-            await updateUser(doc.id, {
-                practitioner: {
-                    firstName: doc.practitioner?.firstName || doc.username,
-                    lastName: doc.practitioner?.lastName || '',
-                    signatureUrl: signaturePreview,
-                },
+            await updateUser(selectedDoctor.id, {
+                practitionerFirstName: selectedDoctor.practitionerFirstName || selectedDoctor.username,
+                practitionerLastName: selectedDoctor.practitionerLastName || undefined,
+                practitionerSignatureImage: signaturePreview,
             });
             addNotification({
                 type: 'success',
-                title: 'Signature Saved',
-                message: `Digital signature assigned to ${doc.practitioner?.firstName || doc.username}.`,
+                title: signaturePreview ? 'Signature Saved' : 'Signature Removed',
+                message: signaturePreview
+                    ? `Digital signature assigned to ${selectedDoctor.practitionerFirstName || selectedDoctor.username}.`
+                    : `Digital signature removed from ${selectedDoctor.practitionerFirstName || selectedDoctor.username}.`,
             });
             onRefresh();
         } catch (err: any) {
@@ -213,15 +286,25 @@ export const BrandingSettingsTab: React.FC<BrandingSettingsTabProps> = ({
                         </p>
                     </div>
 
-                    <button
-                        type="button"
-                        onClick={handleSaveBranding}
-                        disabled={isSaving}
-                        className="inline-flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-cyan-600 to-teal-600 text-white text-xs font-semibold rounded-xl hover:from-cyan-700 hover:to-teal-700 disabled:opacity-50 shadow-sm transition-all"
-                    >
-                        <CheckCircle2 className="w-4 h-4" />
-                        {isSaving ? 'Saving Changes...' : 'Save Branding Settings'}
-                    </button>
+                    <div className="flex items-center gap-2 shrink-0">
+                        <button
+                            type="button"
+                            onClick={() => setIsPreviewOpen(true)}
+                            className="inline-flex items-center gap-2 px-4 py-2.5 bg-slate-900 text-white text-xs font-semibold rounded-xl hover:bg-slate-800 shadow-xs transition-all"
+                        >
+                            <Eye className="w-4 h-4" />
+                            Preview A4 Layout
+                        </button>
+                        <button
+                            type="button"
+                            onClick={handleSaveBranding}
+                            disabled={isSaving}
+                            className="inline-flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-cyan-600 to-teal-600 text-white text-xs font-semibold rounded-xl hover:from-cyan-700 hover:to-teal-700 disabled:opacity-50 shadow-sm transition-all"
+                        >
+                            <CheckCircle2 className="w-4 h-4" />
+                            {isSaving ? 'Saving Changes...' : 'Save Branding Settings'}
+                        </button>
+                    </div>
                 </div>
 
                 {/* Banners Grid */}
@@ -245,16 +328,27 @@ export const BrandingSettingsTab: React.FC<BrandingSettingsTabProps> = ({
                         </p>
 
                         {headerImage ? (
-                            <div className="relative rounded-lg overflow-hidden border border-slate-200 bg-white">
-                                <img src={headerImage} alt="Report Header" className="w-full h-24 object-contain bg-slate-100" />
-                                <button
-                                    type="button"
-                                    onClick={() => setHeaderImage('')}
-                                    className="absolute top-2 right-2 p-1.5 bg-white/90 hover:bg-rose-50 text-rose-600 rounded-lg shadow-xs"
-                                    title="Remove Header"
-                                >
-                                    <Trash2 className="w-3.5 h-3.5" />
-                                </button>
+                            <div className="space-y-2">
+                                <div className="relative rounded-lg overflow-hidden border border-slate-200 bg-white">
+                                    <img src={headerImage} alt="Report Header" className="w-full h-24 object-contain bg-slate-100" />
+                                    <button
+                                        type="button"
+                                        onClick={() => setHeaderImage('')}
+                                        className="absolute top-2 right-2 p-1.5 bg-white/90 hover:bg-rose-50 text-rose-600 rounded-lg shadow-xs"
+                                        title="Remove Header"
+                                    >
+                                        <Trash2 className="w-3.5 h-3.5" />
+                                    </button>
+                                </div>
+                                {recommendedHeaderHeight && recommendedHeaderHeight !== headerHeight && (
+                                    <button
+                                        type="button"
+                                        onClick={applyRecommendedHeader}
+                                        className="text-[11px] font-semibold text-cyan-700 hover:text-cyan-800 underline underline-offset-2"
+                                    >
+                                        Fit to image aspect ratio ({recommendedHeaderHeight} mm)
+                                    </button>
+                                )}
                             </div>
                         ) : (
                             <label className="border-2 border-dashed border-slate-200 rounded-xl p-4 flex flex-col items-center justify-center cursor-pointer hover:border-cyan-400 bg-white transition-colors">
@@ -290,16 +384,27 @@ export const BrandingSettingsTab: React.FC<BrandingSettingsTabProps> = ({
                         </p>
 
                         {footerImage ? (
-                            <div className="relative rounded-lg overflow-hidden border border-slate-200 bg-white">
-                                <img src={footerImage} alt="Report Footer" className="w-full h-24 object-contain bg-slate-100" />
-                                <button
-                                    type="button"
-                                    onClick={() => setFooterImage('')}
-                                    className="absolute top-2 right-2 p-1.5 bg-white/90 hover:bg-rose-50 text-rose-600 rounded-lg shadow-xs"
-                                    title="Remove Footer"
-                                >
-                                    <Trash2 className="w-3.5 h-3.5" />
-                                </button>
+                            <div className="space-y-2">
+                                <div className="relative rounded-lg overflow-hidden border border-slate-200 bg-white">
+                                    <img src={footerImage} alt="Report Footer" className="w-full h-24 object-contain bg-slate-100" />
+                                    <button
+                                        type="button"
+                                        onClick={() => setFooterImage('')}
+                                        className="absolute top-2 right-2 p-1.5 bg-white/90 hover:bg-rose-50 text-rose-600 rounded-lg shadow-xs"
+                                        title="Remove Footer"
+                                    >
+                                        <Trash2 className="w-3.5 h-3.5" />
+                                    </button>
+                                </div>
+                                {recommendedFooterHeight && recommendedFooterHeight !== footerHeight && (
+                                    <button
+                                        type="button"
+                                        onClick={applyRecommendedFooter}
+                                        className="text-[11px] font-semibold text-cyan-700 hover:text-cyan-800 underline underline-offset-2"
+                                    >
+                                        Fit to image aspect ratio ({recommendedFooterHeight} mm)
+                                    </button>
+                                )}
                             </div>
                         ) : (
                             <label className="border-2 border-dashed border-slate-200 rounded-xl p-4 flex flex-col items-center justify-center cursor-pointer hover:border-cyan-400 bg-white transition-colors">
@@ -317,39 +422,86 @@ export const BrandingSettingsTab: React.FC<BrandingSettingsTabProps> = ({
                     </div>
                 </div>
 
-                {/* Print Margins & Legal Details */}
-                <div className="pt-4 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    <div>
-                        <label className="block text-xs font-semibold text-slate-700 mb-1">
-                            Top Margin Offset (mm)
-                        </label>
-                        <input
-                            type="number"
-                            min="0"
-                            max="100"
-                            value={topMargin}
-                            onChange={(e) => setTopMargin(Number(e.target.value))}
-                            className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-cyan-500 outline-none"
-                        />
-                        <span className="text-[10px] text-slate-400 mt-0.5 block">Clearance for physical pre-printed letterhead</span>
+                {/* Print Heights, Margins & Legal Details */}
+                <div className="pt-4 border-t border-slate-100 space-y-4">
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                        <div>
+                            <label className="block text-xs font-semibold text-slate-700 mb-1">
+                                Header Height (mm)
+                            </label>
+                            <input
+                                type="number"
+                                min="10"
+                                max="100"
+                                value={headerHeight}
+                                onChange={(e) => setHeaderHeight(Number(e.target.value))}
+                                className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-cyan-500 outline-none"
+                            />
+                            <span className="text-[10px] text-slate-400 mt-0.5 block">
+                                {recommendedHeaderHeight ? `With Header · auto-fit: ${recommendedHeaderHeight} mm` : 'Used in With Header mode'}
+                            </span>
+                        </div>
+
+                        <div>
+                            <label className="block text-xs font-semibold text-slate-700 mb-1">
+                                Pre-printed Top Margin (mm)
+                            </label>
+                            <input
+                                type="number"
+                                min="0"
+                                max="120"
+                                value={topMargin}
+                                onChange={(e) => setTopMargin(Number(e.target.value))}
+                                className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-cyan-500 outline-none"
+                            />
+                            <span className="text-[10px] text-slate-400 mt-0.5 block">Blank top space for Pre-printed Pad</span>
+                        </div>
+
+                        <div>
+                            <label className="block text-xs font-semibold text-slate-700 mb-1">
+                                Footer Height (mm)
+                            </label>
+                            <input
+                                type="number"
+                                min="10"
+                                max="80"
+                                value={footerHeight}
+                                onChange={(e) => setFooterHeight(Number(e.target.value))}
+                                className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-cyan-500 outline-none"
+                            />
+                            <span className="text-[10px] text-slate-400 mt-0.5 block">
+                                {recommendedFooterHeight ? `With Header · auto-fit: ${recommendedFooterHeight} mm` : 'Used in With Header mode'}
+                            </span>
+                        </div>
+
+                        <div>
+                            <label className="block text-xs font-semibold text-slate-700 mb-1">
+                                Pre-printed Bottom Margin (mm)
+                            </label>
+                            <input
+                                type="number"
+                                min="0"
+                                max="100"
+                                value={bottomMargin}
+                                onChange={(e) => setBottomMargin(Number(e.target.value))}
+                                className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-cyan-500 outline-none"
+                            />
+                            <span className="text-[10px] text-slate-400 mt-0.5 block">Blank bottom space for Pre-printed Pad</span>
+                        </div>
                     </div>
 
-                    <div>
-                        <label className="block text-xs font-semibold text-slate-700 mb-1">
-                            Bottom Margin Offset (mm)
-                        </label>
-                        <input
-                            type="number"
-                            min="0"
-                            max="100"
-                            value={bottomMargin}
-                            onChange={(e) => setBottomMargin(Number(e.target.value))}
-                            className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-cyan-500 outline-none"
-                        />
-                        <span className="text-[10px] text-slate-400 mt-0.5 block">Clearance for pre-printed footer notes</span>
-                    </div>
+                    {(showHeader && topMargin < headerHeight) || (showFooter && bottomMargin < footerHeight) ? (
+                        <div className="flex items-start gap-2 p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs">
+                            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600" />
+                            <span>
+                                {showHeader && topMargin < headerHeight && `Top margin (${topMargin} mm) is smaller than header height (${headerHeight} mm). `}
+                                {showFooter && bottomMargin < footerHeight && `Bottom margin (${bottomMargin} mm) is smaller than footer height (${footerHeight} mm). `}
+                                Report content may overlap your banners. Open <strong>Preview A4 Layout</strong> to adjust visually.
+                            </span>
+                        </div>
+                    ) : null}
 
-                    <div>
+                    <div className="max-w-xs">
                         <label className="block text-xs font-semibold text-slate-700 mb-1">
                             Lab GSTIN / Registration No.
                         </label>
@@ -381,7 +533,7 @@ export const BrandingSettingsTab: React.FC<BrandingSettingsTabProps> = ({
                     <button
                         type="button"
                         onClick={handleCommitSignature}
-                        disabled={isSavingSignature || !signaturePreview}
+                        disabled={isSavingSignature || !selectedDoctor || !hasSignatureChanges}
                         className="inline-flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-purple-600 to-indigo-600 text-white text-xs font-semibold rounded-xl hover:from-purple-700 hover:to-indigo-700 disabled:opacity-50 transition-all shadow-xs"
                     >
                         <CheckCircle2 className="w-4 h-4" />
@@ -404,7 +556,7 @@ export const BrandingSettingsTab: React.FC<BrandingSettingsTabProps> = ({
                             ) : (
                                 doctors.map((d) => (
                                     <option key={d.id} value={d.id}>
-                                        {[d.practitioner?.firstName, d.practitioner?.lastName].filter(Boolean).join(' ') || d.username} ({d.username})
+                                        {[d.practitionerFirstName, d.practitionerLastName].filter(Boolean).join(' ') || d.username} ({d.username})
                                     </option>
                                 ))
                             )}
@@ -448,6 +600,27 @@ export const BrandingSettingsTab: React.FC<BrandingSettingsTabProps> = ({
                     </div>
                 </div>
             </div>
+            <BrandingA4PreviewModal
+                isOpen={isPreviewOpen}
+                onClose={() => setIsPreviewOpen(false)}
+                labName={currentLab?.organizationName}
+                headerImage={headerImage}
+                footerImage={footerImage}
+                showHeader={showHeader}
+                showFooter={showFooter}
+                headerHeightMm={headerHeight}
+                footerHeightMm={footerHeight}
+                topMarginMm={topMargin}
+                bottomMarginMm={bottomMargin}
+                onHeaderHeightChange={setHeaderHeight}
+                onFooterHeightChange={setFooterHeight}
+                onTopMarginChange={setTopMargin}
+                onBottomMarginChange={setBottomMargin}
+                recommendedHeaderHeightMm={recommendedHeaderHeight}
+                recommendedFooterHeightMm={recommendedFooterHeight}
+                onApplyRecommendedHeader={applyRecommendedHeader}
+                onApplyRecommendedFooter={applyRecommendedFooter}
+            />
         </div>
     );
 };

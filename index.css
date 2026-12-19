@@ -1,3 +1,7 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
 /* Print styles for barcodes and invoices */
 @media print {
     /* Hide everything except target content */
