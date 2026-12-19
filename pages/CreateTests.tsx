@@ -153,7 +153,6 @@ const CreateTests: React.FC = () => {
                 try {
                     setIsLoadingEncounter(true);
                     const fullEncounter = await getEncounterById(encounterFromState.id.toString());
-                    console.log('Full encounter details:', fullEncounter);
                     setEncounter(fullEncounter);
                 } catch (error) {
                     console.error('Failed to fetch encounter details:', error);
@@ -170,7 +169,6 @@ const CreateTests: React.FC = () => {
     useEffect(() => {
         const fetchTests = async () => {
             const orgId = localStorage.getItem('organizationId');
-            console.log('Fetching tests for org:', orgId);
             if (orgId) {
                 try {
                     setIsLoadingTests(true);
@@ -184,7 +182,6 @@ const CreateTests: React.FC = () => {
                     const sortedPkgs = [...pkgs].sort((a, b) =>
                         (a.packageName || '').localeCompare(b.packageName || '', undefined, { sensitivity: 'base' })
                     );
-                    console.log('Available tests loaded:', sortedTests);
                     setAvailableTests(sortedTests);
                     setAvailablePackages(sortedPkgs);
                 } catch (error) {
@@ -282,7 +279,6 @@ const CreateTests: React.FC = () => {
         }
 
         const selectedTestIds = Object.keys(selectedTests);
-        console.log('Submit clicked, selected tests:', selectedTests);
 
         const newTestIds = selectedTestIds.filter(id => !existingTestIds.has(parseInt(id, 10)));
         if (newTestIds.length === 0) {
@@ -341,7 +337,6 @@ const CreateTests: React.FC = () => {
             })),
         };
 
-        console.log("Service request data:", serviceRequestData);
 
         const activeServiceRequestId = Array.isArray(encounter.serviceRequestIds) && encounter.serviceRequestIds.length > 0
             ? encounter.serviceRequestIds[0] 
@@ -350,7 +345,6 @@ const CreateTests: React.FC = () => {
         try {
             let result;
             if (activeServiceRequestId) {
-                console.log(`Updating existing service request ${activeServiceRequestId}...`);
                 const updateData = {
                     status: 'active', // Mandatory for ServiceRequestUpdateRequest
                     tests: newTestIds.map((testId) => ({
@@ -362,11 +356,9 @@ const CreateTests: React.FC = () => {
                 };
                 result = await updateServiceRequest(String(activeServiceRequestId), updateData);
             } else {
-                console.log('Calling createServiceRequest API...');
                 result = await createServiceRequest(serviceRequestData);
             }
             
-            console.log('API response:', result);
             setCreatedServiceRequest(result);
             
             // Generate barcodes for each test

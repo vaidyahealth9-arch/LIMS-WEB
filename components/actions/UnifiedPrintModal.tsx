@@ -406,6 +406,7 @@ export const UnifiedPrintModal: React.FC<UnifiedPrintModalProps> = ({
                         hasReportHeaderToggle={!!onToggleReportHeader}
                         isReloadingReport={isReloadingReport}
                         topClearanceMm={topClearanceMm}
+                        bottomClearanceMm={bottomClearanceMm}
                         onChangeTopClearanceMm={setTopClearanceMm}
                         zoom={zoom}
                         onChangeZoom={setZoom}

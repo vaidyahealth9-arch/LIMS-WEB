@@ -51,6 +51,12 @@ const BlockingOverlay: React.FC = () => {
                             Reach out to your Vaidya LIMS onboarding representative or support team with your
                             organization code to activate or extend your validity.
                         </p>
+                        <p className="pt-1 font-medium">
+                            Email:{' '}
+                            <a href="mailto:support@vaidyahealth.in" className="text-cyan-700 font-semibold underline hover:text-cyan-800">
+                                support@vaidyahealth.in
+                            </a>
+                        </p>
                     </div>
                 </div>
 

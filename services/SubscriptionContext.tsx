@@ -5,6 +5,7 @@ import { getOrganizationSubscriptionSummary, type SubscriptionSummary } from './
 interface SubscriptionContextType {
     subscription: SubscriptionSummary | null;
     loading: boolean;
+    error: boolean;
     isSubscribed: boolean;
     remainingTime: string;
     refreshSubscription: () => Promise<void>;
@@ -16,20 +17,25 @@ export const SubscriptionProvider = ({ children }: { children: ReactNode }) => {
     const { user, isAuthenticated } = useAuth();
     const [subscription, setSubscription] = useState<SubscriptionSummary | null>(null);
     const [loading, setLoading] = useState(true);
+    const [error, setError] = useState(false);
     const [remainingTime, setRemainingTime] = useState<string>('');
 
     const fetchSubscription = async () => {
         if (!isAuthenticated || !user?.organizationId) {
             setSubscription(null);
+            setError(false);
             setLoading(false);
             return;
         }
 
+        setLoading(true);
+        setError(false);
         try {
             const data = await getOrganizationSubscriptionSummary(user.organizationId);
             setSubscription(data);
-        } catch (error) {
-            console.error('Error fetching subscription:', error);
+        } catch (err) {
+            console.error('Error fetching subscription:', err);
+            setError(true);
         } finally {
             setLoading(false);
         }
@@ -79,6 +85,7 @@ export const SubscriptionProvider = ({ children }: { children: ReactNode }) => {
         <SubscriptionContext.Provider value={{ 
             subscription, 
             loading, 
+            error,
             isSubscribed, 
             remainingTime,
             refreshSubscription: fetchSubscription 

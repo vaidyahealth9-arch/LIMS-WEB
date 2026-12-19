@@ -24,7 +24,14 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [token, setToken] = useState<string | null>(localStorage.getItem('token'));
   const [user, setUser] = useState<{ username: string, roles: string[], organizationId: string, organizationName: string } | null>(() => {
     const storedUser = localStorage.getItem('user');
-    return storedUser ? JSON.parse(storedUser) : null;
+    if (!storedUser) return null;
+    try {
+      return JSON.parse(storedUser);
+    } catch {
+      localStorage.removeItem('user');
+      localStorage.removeItem('token');
+      return null;
+    }
   });
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(!!localStorage.getItem('token'));
 
@@ -60,6 +67,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       localStorage.removeItem('organizationId');
       localStorage.removeItem('userId');
       localStorage.removeItem('practitionerId');
+      localStorage.removeItem('patientSearchHistory');
+      localStorage.removeItem('lims-unlocked-encounters');
   };
 
   return (

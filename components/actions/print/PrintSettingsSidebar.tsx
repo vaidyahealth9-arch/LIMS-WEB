@@ -16,6 +16,7 @@ interface PrintSettingsSidebarProps {
     hasReportHeaderToggle: boolean;
     isReloadingReport: boolean;
     topClearanceMm: number;
+    bottomClearanceMm?: number;
     onChangeTopClearanceMm: (mm: number) => void;
     zoom: number;
     onChangeZoom: (z: number) => void;
@@ -54,6 +55,7 @@ export const PrintSettingsSidebar: React.FC<PrintSettingsSidebarProps> = ({
     hasReportHeaderToggle,
     isReloadingReport,
     topClearanceMm,
+    bottomClearanceMm,
     onChangeTopClearanceMm,
     zoom,
     onChangeZoom,
@@ -210,9 +212,15 @@ export const PrintSettingsSidebar: React.FC<PrintSettingsSidebarProps> = ({
                     )}
 
                     {!includeHeader && printType === 'report' && (
-                        <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-xl p-2.5 leading-tight">
-                            Header & footer are omitted so you can print directly onto pre-printed lab stationery (margins from Master Settings).
-                        </p>
+                        <div className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-2.5 leading-tight space-y-1.5">
+                            <p>
+                                Header &amp; footer images are omitted for pre-printed lab stationery.
+                            </p>
+                            <div className="flex items-center justify-between text-[11px] pt-1 border-t border-amber-200/70">
+                                <span>Top margin: <strong className="font-mono">{topClearanceMm} mm</strong></span>
+                                <span>Bottom margin: <strong className="font-mono">{bottomClearanceMm ?? 0} mm</strong></span>
+                            </div>
+                        </div>
                     )}
                 </div>
             )}

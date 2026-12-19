@@ -59,6 +59,10 @@ export const refreshToken = async (): Promise<string> => {
         localStorage.removeItem('token');
         localStorage.removeItem('user');
         localStorage.removeItem('organizationId');
+        localStorage.removeItem('userId');
+        localStorage.removeItem('practitionerId');
+        localStorage.removeItem('patientSearchHistory');
+        localStorage.removeItem('lims-unlocked-encounters');
         window.location.href = '/';
         throw new Error('Session expired. Please log in again.');
     }
