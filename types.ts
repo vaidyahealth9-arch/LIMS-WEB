@@ -61,6 +61,16 @@ export interface Patient {
     abhaId?: string;
 }
 
+export interface PhrProfileSummary {
+    id: string;
+    fullName: string;
+    relationship: string;
+    isPrimary: boolean;
+    dateOfBirth?: string | null;
+    gender?: string | null;
+    bloodGroup?: string | null;
+}
+
 export interface PatientRegistrationResponse {
     id: number;
     localMrnValue: string;
@@ -84,6 +94,7 @@ export interface PatientRegistrationResponse {
     postalCode: string;
     relationship?: string;
     isDependent?: boolean;
+    profiles?: PhrProfileSummary[];
 }
 
 export interface PatientUpdateRequest {
