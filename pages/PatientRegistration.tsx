@@ -1,7 +1,7 @@
 import React, { useState, useEffect, KeyboardEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { registerPatient, updatePatient, searchPatients, fetchPhrUser } from '../services/api';
-import type { PatientRegistrationResponse, PatientUpdateRequest } from '../types';
+import type { PatientRegistrationResponse, PatientUpdateRequest, PhrProfileSummary } from '../types';
 import { useNotifications } from '../services/NotificationContext';
 import { WorkflowStepper } from '../components/WorkflowStepper';
 import {
@@ -41,6 +41,9 @@ const PatientRegistration: React.FC = () => {
     const [phrMobile, setPhrMobile] = useState('');
     const [phrAccessCode, setPhrAccessCode] = useState('');
     const [isPhrFetching, setIsPhrFetching] = useState(false);
+    const [phrBaseData, setPhrBaseData] = useState<any | null>(null);
+    const [phrProfiles, setPhrProfiles] = useState<PhrProfileSummary[]>([]);
+    const [selectedPhrProfileId, setSelectedPhrProfileId] = useState<string | null>(null);
 
     useEffect(() => {
         const savedHistory = localStorage.getItem('patientSearchHistory');
@@ -72,6 +75,71 @@ const PatientRegistration: React.FC = () => {
         setSearchError(null);
         setCurrentPage(1);
         setTotalPages(0);
+        setPhrBaseData(null);
+        setPhrProfiles([]);
+        setSelectedPhrProfileId(null);
+    };
+
+    const normalizeValidGender = (rawGender?: string | null): PatientFormData['gender'] => {
+        const normalized = String(rawGender || '').toLowerCase();
+        return normalized === 'male' || normalized === 'female' || normalized === 'other'
+            ? normalized
+            : '';
+    };
+
+    const splitFullName = (fullName?: string | null): { firstName: string; lastName: string } => {
+        const trimmed = (fullName || '').trim();
+        if (!trimmed) {
+            return { firstName: '', lastName: '' };
+        }
+        const parts = trimmed.split(/\s+/);
+        if (parts.length === 1) {
+            return { firstName: parts[0], lastName: '' };
+        }
+        return {
+            firstName: parts[0],
+            lastName: parts.slice(1).join(' '),
+        };
+    };
+
+    const applyPhrProfileToForm = (baseData: any, profile: PhrProfileSummary | null, fallbackMobile: string) => {
+        const isDependent = profile ? !profile.isPrimary : false;
+        const relationship = profile
+            ? (profile.isPrimary ? 'self' : (profile.relationship || 'other').toLowerCase())
+            : 'self';
+
+        const nameParts = profile
+            ? splitFullName(profile.fullName)
+            : {
+                firstName: baseData?.firstName || baseData?.givenName || '',
+                lastName: baseData?.lastName || baseData?.familyName || '',
+            };
+
+        const rawGender = profile?.gender ?? baseData?.gender;
+        const rawDob = profile?.dateOfBirth ?? baseData?.dateOfBirth;
+
+        setForm((prev) => ({
+            ...prev,
+            firstName: nameParts.firstName,
+            lastName: nameParts.lastName,
+            gender: normalizeValidGender(rawGender),
+            dateOfBirth: rawDob ? String(rawDob).split('T')[0] : '',
+            phone: baseData?.contactPhone || fallbackMobile || '',
+            email: baseData?.contactEmail || '',
+            address: baseData?.addressLine1 || '',
+            city: baseData?.city || '',
+            state: baseData?.state || '',
+            postalCode: baseData?.postalCode || '',
+            isDependent,
+            relationship,
+        }));
+    };
+
+    const handleSelectPhrProfile = (profile: PhrProfileSummary) => {
+        setSelectedPhrProfileId(profile.id);
+        setSelectedPatient(null);
+        setIsFormDirty(false);
+        applyPhrProfileToForm(phrBaseData, profile, phrMobile.replace(/\D/g, ''));
     };
 
     const handleFetchFromPhr = async () => {
@@ -91,11 +159,10 @@ const PatientRegistration: React.FC = () => {
         try {
             setIsPhrFetching(true);
             const phrData = await fetchPhrUser(normalizedMobile, undefined, accessCode);
-            const normalizedGender = String(phrData?.gender || '').toLowerCase();
-            const validGender =
-                normalizedGender === 'male' || normalizedGender === 'female' || normalizedGender === 'other'
-                    ? normalizedGender
-                    : '';
+            const profiles: PhrProfileSummary[] = Array.isArray(phrData?.profiles)
+                ? [...phrData.profiles].sort((a, b) => Number(Boolean(b.isPrimary)) - Number(Boolean(a.isPrimary)))
+                : [];
+            const defaultProfile = profiles.find((p) => p.isPrimary) || profiles[0] || null;
 
             const hadSelectedPatient = Boolean(selectedPatient);
             setSelectedPatient(null);
@@ -103,27 +170,21 @@ const PatientRegistration: React.FC = () => {
             setSearchQuery('');
             setSearchResults([]);
             setTotalPages(0);
+            setPhrBaseData(phrData);
+            setPhrProfiles(profiles);
+            setSelectedPhrProfileId(defaultProfile?.id ?? null);
 
-            setForm((prev) => ({
-                ...prev,
-                firstName: phrData?.firstName || phrData?.givenName || '',
-                lastName: phrData?.lastName || phrData?.familyName || '',
-                gender: validGender,
-                dateOfBirth: phrData?.dateOfBirth ? String(phrData.dateOfBirth).split('T')[0] : '',
-                phone: phrData?.contactPhone || normalizedMobile || '',
-                email: phrData?.contactEmail || '',
-                address: phrData?.addressLine1 || '',
-                city: phrData?.city || '',
-                state: phrData?.state || '',
-                postalCode: phrData?.postalCode || '',
-            }));
+            applyPhrProfileToForm(phrData, defaultProfile, normalizedMobile);
 
+            const hasDependents = profiles.length > 1;
             addNotification({
                 type: 'success',
                 title: 'PHR Data Loaded',
                 message: hadSelectedPatient
                     ? 'PHR data loaded as a new registration. Previously selected patient was cleared to prevent overwriting.'
-                    : 'Patient details fetched successfully. Please review and proceed.',
+                    : hasDependents
+                        ? `Loaded primary profile. ${profiles.length} profiles found—select a card in Fetch from PHR to switch.`
+                        : 'Patient details fetched successfully. Please review and proceed.',
                 persist: false,
             });
         } catch (error) {
@@ -464,9 +525,12 @@ const PatientRegistration: React.FC = () => {
                         phrMobile={phrMobile}
                         phrAccessCode={phrAccessCode}
                         isPhrFetching={isPhrFetching}
+                        phrProfiles={phrProfiles}
+                        selectedPhrProfileId={selectedPhrProfileId}
                         onPhrMobileChange={setPhrMobile}
                         onPhrAccessCodeChange={setPhrAccessCode}
                         onFetchFromPhr={handleFetchFromPhr}
+                        onSelectPhrProfile={handleSelectPhrProfile}
                     />
                 </div>
             </div>

@@ -1,26 +1,53 @@
 import React from 'react';
+import type { PhrProfileSummary } from '../../types';
 
 interface PhrFetchPanelProps {
     phrMobile: string;
     phrAccessCode: string;
     isPhrFetching: boolean;
+    phrProfiles?: PhrProfileSummary[];
+    selectedPhrProfileId?: string | null;
     onPhrMobileChange: (value: string) => void;
     onPhrAccessCodeChange: (value: string) => void;
     onFetchFromPhr: () => void;
+    onSelectPhrProfile?: (profile: PhrProfileSummary) => void;
 }
+
+const formatRelationship = (relationship?: string, isPrimary?: boolean): string => {
+    if (isPrimary) return 'Primary';
+    const raw = (relationship || 'other').trim();
+    return raw.charAt(0).toUpperCase() + raw.slice(1).toLowerCase();
+};
+
+const formatAge = (dob?: string | null): string | null => {
+    if (!dob) return null;
+    const birthDate = new Date(dob);
+    if (Number.isNaN(birthDate.getTime())) return null;
+    const today = new Date();
+    let age = today.getFullYear() - birthDate.getFullYear();
+    const monthDiff = today.getMonth() - birthDate.getMonth();
+    if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birthDate.getDate())) {
+        age -= 1;
+    }
+    return age >= 0 ? `${age}y` : null;
+};
 
 export const PhrFetchPanel: React.FC<PhrFetchPanelProps> = ({
     phrMobile,
     phrAccessCode,
     isPhrFetching,
+    phrProfiles = [],
+    selectedPhrProfileId = null,
     onPhrMobileChange,
     onPhrAccessCodeChange,
     onFetchFromPhr,
+    onSelectPhrProfile,
 }) => {
     const canFetch = !isPhrFetching && phrMobile.length === 10 && phrAccessCode.length === 6;
+    const showProfilePicker = phrProfiles.length > 1 && Boolean(onSelectPhrProfile);
 
     return (
-        <div className="h-full bg-gradient-to-br from-cyan-50 to-teal-50 p-5 rounded-xl shadow-sm border border-cyan-200 flex flex-col justify-between">
+        <div className="h-full bg-gradient-to-br from-cyan-50 to-teal-50 p-5 rounded-xl shadow-sm border border-cyan-200 flex flex-col justify-between gap-3">
             <div>
                 <div className="flex items-center justify-between gap-2 mb-2">
                     <div className="flex items-center gap-2">
@@ -33,7 +60,7 @@ export const PhrFetchPanel: React.FC<PhrFetchPanelProps> = ({
                         Consent Required
                     </span>
                 </div>
-                <p className="text-xs text-cyan-800 mb-3">
+                <p className="text-xs text-cyan-800">
                     Autofill using patient's PHR mobile number and 6-digit access code.
                 </p>
             </div>
@@ -85,6 +112,70 @@ export const PhrFetchPanel: React.FC<PhrFetchPanelProps> = ({
                     </button>
                 </div>
             </div>
+
+            {showProfilePicker && (
+                <div className="pt-2.5 border-t border-cyan-200/80">
+                    <div className="flex items-center justify-between mb-1.5">
+                        <span className="text-[11px] font-semibold text-cyan-900">
+                            Select Profile ({phrProfiles.length})
+                        </span>
+                        <span className="text-[10px] text-cyan-700">Click to autofill</span>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-36 overflow-y-auto pr-0.5">
+                        {phrProfiles.map((profile) => {
+                            const isSelected = profile.id === selectedPhrProfileId;
+                            const ageLabel = formatAge(profile.dateOfBirth);
+                            const genderLabel = profile.gender
+                                ? profile.gender.charAt(0).toUpperCase() + profile.gender.slice(1).toLowerCase()
+                                : null;
+                            const meta = [genderLabel, ageLabel].filter(Boolean).join(' • ');
+
+                            return (
+                                <button
+                                    key={profile.id}
+                                    type="button"
+                                    aria-pressed={isSelected}
+                                    onClick={() => onSelectPhrProfile?.(profile)}
+                                    className={`text-left px-2.5 py-2 rounded-lg border transition-all cursor-pointer flex items-start justify-between gap-1.5 ${
+                                        isSelected
+                                            ? 'bg-cyan-600 text-white border-cyan-700 shadow-sm'
+                                            : 'bg-white text-gray-800 border-cyan-200 hover:border-cyan-400 hover:bg-cyan-50/70'
+                                    }`}
+                                >
+                                    <div className="min-w-0">
+                                        <p className={`text-xs font-semibold truncate ${isSelected ? 'text-white' : 'text-gray-900'}`}>
+                                            {profile.fullName}
+                                        </p>
+                                        <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
+                                            <span
+                                                className={`text-[10px] font-medium px-1.5 py-0.2 rounded-full ${
+                                                    isSelected
+                                                        ? 'bg-white/20 text-white'
+                                                        : profile.isPrimary
+                                                            ? 'bg-cyan-100 text-cyan-800'
+                                                            : 'bg-gray-100 text-gray-700'
+                                                }`}
+                                            >
+                                                {formatRelationship(profile.relationship, profile.isPrimary)}
+                                            </span>
+                                            {meta && (
+                                                <span className={`text-[10px] ${isSelected ? 'text-cyan-100' : 'text-gray-500'}`}>
+                                                    {meta}
+                                                </span>
+                                            )}
+                                        </div>
+                                    </div>
+                                    {isSelected && (
+                                        <svg className="w-3.5 h-3.5 text-white shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M5 13l4 4L19 7" />
+                                        </svg>
+                                    )}
+                                </button>
+                            );
+                        })}
+                    </div>
+                </div>
+            )}
         </div>
     );
 };
