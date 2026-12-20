@@ -38,9 +38,16 @@ export const WalkInQueuePanel: React.FC = () => {
         setBusyId(entry.id);
         try {
             const res = await admitWalkInQueueEntry(entry.id);
-            setEntries((prev) => prev.filter((item) => item.id !== entry.id));
-            addNotification(`Admitted ${entry.tokenNumber} (${entry.firstName})`, 'success');
-            navigate('/encounter', { state: { patient: res.patient } });
+            setEntries((prev) =>
+                prev.map((item) => (item.id === entry.id ? res.queueEntry : item))
+            );
+            addNotification(
+                entry.status === 'IN_PROGRESS'
+                    ? `Resuming ${entry.tokenNumber} (${entry.firstName})`
+                    : `Admitted ${entry.tokenNumber} (${entry.firstName})`,
+                'success'
+            );
+            navigate('/encounter', { state: { patient: res.patient, queueEntryId: entry.id } });
         } catch (err: any) {
             addNotification(err?.message || 'Failed to admit queue entry', 'error');
         } finally {
@@ -105,12 +112,19 @@ export const WalkInQueuePanel: React.FC = () => {
                                     {entry.tokenNumber}
                                 </span>
                                 <div>
-                                    <p className="text-sm font-semibold text-slate-900">
-                                        {entry.firstName} {entry.lastName || ''}
-                                        <span className="ml-2 text-xs font-normal text-slate-500 capitalize">
+                                    <p className="text-sm font-semibold text-slate-900 flex flex-wrap items-center gap-1.5">
+                                        <span>
+                                            {entry.firstName} {entry.lastName || ''}
+                                        </span>
+                                        <span className="text-xs font-normal text-slate-500 capitalize">
                                             ({entry.gender}
                                             {entry.ageYears != null ? `, ${entry.ageYears}y` : ''})
                                         </span>
+                                        {entry.status === 'IN_PROGRESS' && (
+                                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">
+                                                In Progress
+                                            </span>
+                                        )}
                                     </p>
                                     <p className="text-xs text-slate-500 flex items-center gap-2">
                                         <span>{entry.contactPhone}</span>
@@ -131,10 +145,14 @@ export const WalkInQueuePanel: React.FC = () => {
                                     type="button"
                                     disabled={busyId === entry.id}
                                     onClick={() => void handleAdmit(entry)}
-                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold disabled:opacity-60"
+                                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-white text-xs font-semibold disabled:opacity-60 ${
+                                        entry.status === 'IN_PROGRESS'
+                                            ? 'bg-amber-600 hover:bg-amber-700'
+                                            : 'bg-emerald-600 hover:bg-emerald-700'
+                                    }`}
                                 >
                                     <UserCheck className="w-3.5 h-3.5" />
-                                    Admit &amp; Create Bill
+                                    {entry.status === 'IN_PROGRESS' ? 'Resume Encounter' : 'Admit & Create Bill'}
                                 </button>
                                 <button
                                     type="button"

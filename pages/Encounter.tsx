@@ -1,6 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { createEncounter } from '../services/api';
+import { completeWalkInQueueEntry, createEncounter } from '../services/api';
 import { useNotifications } from '../services/NotificationContext';
 import ReferringDoctorSelect from '../components/common/ReferringDoctorSelect';
 import { ChevronDown, ChevronUp } from 'lucide-react';
@@ -9,6 +9,7 @@ const Encounter: React.FC = () => {
     const navigate = useNavigate();
     const location = useLocation();
     const patient = location.state?.patient; // Assuming patient object is passed in state
+    const queueEntryId: number | undefined = location.state?.queueEntryId;
 
     const [startTime, setStartTime] = useState(new Date().toISOString().slice(0, 16));
     const [status, setStatus] = useState('ARRIVED');
@@ -94,6 +95,11 @@ const Encounter: React.FC = () => {
             submitLockRef.current = true;
             setIsSubmitting(true);
             const result = await createEncounter(encounterData);
+            if (queueEntryId) {
+                completeWalkInQueueEntry(queueEntryId).catch(() => {
+                    // Non-blocking: encounter is already created
+                });
+            }
             setCreatedEncounter(result);
             addNotification({
                 type: 'success',
