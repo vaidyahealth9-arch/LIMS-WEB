@@ -43,7 +43,7 @@ server {
     add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
   }
 
-  location /api/ {
+  location ^~ /api/ {
     set $lims_api_upstream ${LIMS_API_UPSTREAM};
     proxy_pass $lims_api_upstream$request_uri;
     proxy_set_header Host ${LIMS_API_HOST};
