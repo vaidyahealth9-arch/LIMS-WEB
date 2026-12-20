@@ -15,7 +15,7 @@ export interface WalkInQueueEntry {
     contactPhone: string;
     relationship?: string | null;
     phrPatientId?: string | null;
-    status: 'WAITING' | 'ADMITTED' | 'DISMISSED' | 'EXPIRED';
+    status: 'WAITING' | 'IN_PROGRESS' | 'ADMITTED' | 'DISMISSED' | 'EXPIRED';
     admittedPatientId?: number | null;
     createdAt: string;
 }
@@ -67,6 +67,12 @@ export const getTodayWalkInQueue = async (organizationId?: number): Promise<Walk
 
 export const admitWalkInQueueEntry = async (id: number): Promise<WalkInAdmitResponse> => {
     return fetchApi<WalkInAdmitResponse>(`/api/walkin-queue/${id}/admit`, {
+        method: 'POST',
+    });
+};
+
+export const completeWalkInQueueEntry = async (id: number): Promise<WalkInQueueEntry> => {
+    return fetchApi<WalkInQueueEntry>(`/api/walkin-queue/${id}/complete`, {
         method: 'POST',
     });
 };
