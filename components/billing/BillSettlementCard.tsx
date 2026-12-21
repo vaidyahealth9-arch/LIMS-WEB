@@ -1,11 +1,17 @@
 import React from 'react';
 import { formatINR } from './billingUtils';
 
+export type DiscountMode = 'PERCENT' | 'AMOUNT';
+
 export interface BillSettlementCardProps {
     totalAmount: number;
     alreadyPaid: number;
     discount: number;
+    discountMode: DiscountMode;
     onDiscountChange: (value: number) => void;
+    onDiscountModeChange: (mode: DiscountMode) => void;
+    discountAmountValue: number;
+    discountPercentageValue: number;
     netPayable: number;
     isDuePayment: boolean;
     remainingBalance: number;
@@ -17,13 +23,18 @@ export const BillSettlementCard: React.FC<BillSettlementCardProps> = ({
     totalAmount,
     alreadyPaid,
     discount,
+    discountMode,
     onDiscountChange,
+    onDiscountModeChange,
+    discountAmountValue,
+    discountPercentageValue,
     netPayable,
     isDuePayment,
     remainingBalance,
     isSubmitting,
     onClose,
 }) => {
+    const maxInput = discountMode === 'PERCENT' ? 100 : Math.max(0, totalAmount);
     return (
         <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-4 h-full flex flex-col justify-between">
             <div className="space-y-3">
@@ -42,16 +53,54 @@ export const BillSettlementCard: React.FC<BillSettlementCardProps> = ({
                             <span className="font-mono font-bold text-emerald-700">- {formatINR(alreadyPaid)}</span>
                         </div>
                     )}
-                    <div className="flex justify-between items-center">
-                        <span className="text-slate-600 font-medium">Discount (%)</span>
-                        <input
-                            type="number"
-                            min={0}
-                            max={100}
-                            value={discount}
-                            onChange={(e) => onDiscountChange(Number(e.target.value))}
-                            className="w-20 bg-white border border-slate-300 rounded-lg py-1 px-2.5 text-right text-xs font-mono font-bold text-slate-900 focus:ring-2 focus:ring-cyan-500"
-                        />
+                    <div className="space-y-1.5">
+                        <div className="flex justify-between items-center gap-2">
+                            <div className="flex items-center gap-2">
+                                <span className="text-slate-600 font-medium">Discount</span>
+                                <div className="inline-flex rounded-lg border border-slate-300 bg-white overflow-hidden">
+                                    <button
+                                        type="button"
+                                        onClick={() => onDiscountModeChange('PERCENT')}
+                                        className={`px-2 py-0.5 text-[10px] font-bold transition-colors cursor-pointer ${
+                                            discountMode === 'PERCENT'
+                                                ? 'bg-cyan-600 text-white'
+                                                : 'text-slate-600 hover:bg-slate-100'
+                                        }`}
+                                        aria-label="Discount by percentage"
+                                    >
+                                        %
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => onDiscountModeChange('AMOUNT')}
+                                        className={`px-2 py-0.5 text-[10px] font-bold transition-colors cursor-pointer ${
+                                            discountMode === 'AMOUNT'
+                                                ? 'bg-cyan-600 text-white'
+                                                : 'text-slate-600 hover:bg-slate-100'
+                                        }`}
+                                        aria-label="Discount by amount"
+                                    >
+                                        ₹
+                                    </button>
+                                </div>
+                            </div>
+                            <input
+                                type="number"
+                                min={0}
+                                max={maxInput}
+                                step="any"
+                                value={discount}
+                                onChange={(e) => onDiscountChange(Number(e.target.value))}
+                                className="w-24 bg-white border border-slate-300 rounded-lg py-1 px-2.5 text-right text-xs font-mono font-bold text-slate-900 focus:ring-2 focus:ring-cyan-500"
+                            />
+                        </div>
+                        {discountAmountValue > 0 && (
+                            <div className="flex justify-end text-[10px] font-mono text-emerald-700">
+                                {discountMode === 'PERCENT'
+                                    ? `= -${formatINR(discountAmountValue)}`
+                                    : `= ${discountPercentageValue.toFixed(2)}% off`}
+                            </div>
+                        )}
                     </div>
                 </div>
 

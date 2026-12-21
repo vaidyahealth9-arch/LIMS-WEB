@@ -7,6 +7,10 @@ import type {
 
 // --- Master Data ---
 
+export const getAllUnits = (): Promise<Unit[]> => {
+    return fetchApi<Unit[]>(`${API_BASE_URL}/units`);
+};
+
 export const addUnit = (data: any): Promise<Unit> => {
     return fetchApi<Unit>(`${API_BASE_URL}/units`, {
         method: 'POST',

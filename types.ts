@@ -17,6 +17,8 @@ export interface User {
     practitionerLastName: string | null;
     practitionerGender: 'male' | 'female' | 'other' | 'unknown' | null;
     practitionerSignatureImage?: string | null;
+    practitionerDesignation?: string | null;
+    practitionerDegrees?: string | null;
     practitionerDateOfBirth: string | null;
     createdAt?: string;
     updatedAt?: string;
@@ -27,6 +29,8 @@ export interface UserCreateRequest {
     practitionerLastName?: string;
     practitionerGender?: 'male' | 'female' | 'other' | 'unknown';
     practitionerSignatureImage?: string;
+    practitionerDesignation?: string;
+    practitionerDegrees?: string;
     practitionerDateOfBirth?: string;
     username: string;
     password: string;
@@ -40,6 +44,8 @@ export interface UserUpdateRequest {
     practitionerLastName?: string;
     practitionerGender?: 'male' | 'female' | 'other' | 'unknown';
     practitionerSignatureImage?: string;
+    practitionerDesignation?: string;
+    practitionerDegrees?: string;
     practitionerDateOfBirth?: string;
     newPassword?: string;
     roles?: string[];
@@ -135,6 +141,11 @@ export interface Analyte {
     code: string;
     associatedTest: string;
     bioReference: string;
+    unitId?: number | null;
+    unitName?: string | null;
+    method?: string | null;
+    resultType?: string | null;
+    decimalPlaces?: number | null;
     isOrgSpecific: boolean;
 }
 

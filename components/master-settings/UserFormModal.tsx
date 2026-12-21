@@ -8,6 +8,8 @@ export interface UserFormState {
     practitionerLastName: string;
     practitionerGender: 'male' | 'female' | 'other' | 'unknown';
     practitionerDateOfBirth: string;
+    practitionerDesignation: string;
+    practitionerDegrees: string;
     username: string;
     password: string;
     role: string;
@@ -142,6 +144,39 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
                     </select>
                 </div>
             </div>
+
+            {(form.role === 'PATHOLOGIST' || form.role === 'DOCTOR') && (
+                <div className="p-3.5 rounded-xl bg-purple-50/70 border border-purple-200/80 space-y-3">
+                    <p className="text-[11px] font-bold text-purple-900 uppercase tracking-wider">
+                        Report Signatory Credentials
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label className="block text-xs font-semibold text-slate-700 mb-1">Dr. Designation</label>
+                            <input
+                                type="text"
+                                placeholder="e.g., Consultant Pathologist"
+                                value={form.practitionerDesignation}
+                                onChange={(e) => onChange({ ...form, practitionerDesignation: e.target.value })}
+                                className="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:border-purple-500 outline-none"
+                            />
+                        </div>
+                        <div>
+                            <label className="block text-xs font-semibold text-slate-700 mb-1">Degrees / Qualifications</label>
+                            <input
+                                type="text"
+                                placeholder="e.g., MBBS, MD (Pathology)"
+                                value={form.practitionerDegrees}
+                                onChange={(e) => onChange({ ...form, practitionerDegrees: e.target.value })}
+                                className="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:border-purple-500 outline-none"
+                            />
+                        </div>
+                    </div>
+                    <p className="text-[10px] text-purple-700">
+                        Displayed beneath the doctor&apos;s name and signature on generated diagnostic reports.
+                    </p>
+                </div>
+            )}
 
             <div className="pt-2 flex items-center justify-between border-t border-slate-100">
                 <label className="flex items-center gap-2 cursor-pointer text-xs text-slate-700 font-medium">
