@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { getRateCards, createRateCard, updateRateCard, deleteRateCard, type RateCardDto } from '../../services/api';
 import { useNotifications } from '../../services/NotificationContext';
-import { Tag, Plus, Trash2, Loader2 } from 'lucide-react';
+import { Tag, Plus, Trash2, Loader2, Edit2 } from 'lucide-react';
 
 interface RateCardsSettingsTabProps {
     organizationId: number | string;
@@ -23,6 +23,7 @@ export const RateCardsSettingsTab: React.FC<RateCardsSettingsTabProps> = ({ orga
     const [cardName, setCardName] = useState('');
     const [cardType, setCardType] = useState<RateCardDto['cardType']>('B2B_CLINIC');
     const [discountPercentage, setDiscountPercentage] = useState('10');
+    const [editingId, setEditingId] = useState<number | null>(null);
 
     const loadCards = async () => {
         setIsLoading(true);
@@ -40,23 +41,45 @@ export const RateCardsSettingsTab: React.FC<RateCardsSettingsTabProps> = ({ orga
         loadCards();
     }, [organizationId]);
 
+    const resetForm = () => {
+        setEditingId(null);
+        setCardName('');
+        setCardType('B2B_CLINIC');
+        setDiscountPercentage('10');
+    };
+
+    const handleStartEdit = (card: RateCardDto) => {
+        setEditingId(card.id);
+        setCardName(card.cardName);
+        setCardType(card.cardType);
+        setDiscountPercentage(String(card.discountPercentage ?? 0));
+    };
+
     const handleCreate = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!cardName.trim()) return;
         setIsSaving(true);
         try {
-            await createRateCard(organizationId, {
-                cardName: cardName.trim(),
-                cardType,
-                discountPercentage: Number(discountPercentage || 0),
-                isActive: true,
-            });
-            addNotification({ type: 'success', title: 'Rate Card Added', message: `${cardName} created.` });
-            setCardName('');
-            setDiscountPercentage('10');
+            if (editingId != null) {
+                await updateRateCard(editingId, {
+                    cardName: cardName.trim(),
+                    cardType,
+                    discountPercentage: Number(discountPercentage || 0),
+                });
+                addNotification({ type: 'success', title: 'Rate Card Updated', message: `${cardName} updated.` });
+            } else {
+                await createRateCard(organizationId, {
+                    cardName: cardName.trim(),
+                    cardType,
+                    discountPercentage: Number(discountPercentage || 0),
+                    isActive: true,
+                });
+                addNotification({ type: 'success', title: 'Rate Card Added', message: `${cardName} created.` });
+            }
+            resetForm();
             await loadCards();
         } catch (err: any) {
-            addNotification({ type: 'error', title: 'Failed to Add Rate Card', message: err?.message || 'Error saving rate card.' });
+            addNotification({ type: 'error', title: 'Failed to Save Rate Card', message: err?.message || 'Error saving rate card.' });
         } finally {
             setIsSaving(false);
         }
@@ -108,11 +131,16 @@ export const RateCardsSettingsTab: React.FC<RateCardsSettingsTabProps> = ({ orga
                         <label className="block text-[11px] font-semibold text-slate-600 mb-1">Discount (%)</label>
                         <input type="number" min="0" max="100" step="0.5" value={discountPercentage} onChange={(e) => setDiscountPercentage(e.target.value)} className="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl" />
                     </div>
-                    <div className="flex items-end">
-                        <button type="submit" disabled={isSaving} className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 bg-gradient-to-r from-cyan-600 to-teal-600 text-white text-xs font-semibold rounded-xl hover:from-cyan-700 hover:to-teal-700 cursor-pointer disabled:opacity-50">
-                            {isSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
-                            Add Rate Card
+                    <div className="flex items-end gap-2">
+                        <button type="submit" disabled={isSaving} className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2 bg-gradient-to-r from-cyan-600 to-teal-600 text-white text-xs font-semibold rounded-xl hover:from-cyan-700 hover:to-teal-700 cursor-pointer disabled:opacity-50">
+                            {isSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : editingId != null ? <Edit2 className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+                            {editingId != null ? 'Update' : 'Add Rate Card'}
                         </button>
+                        {editingId != null && (
+                            <button type="button" onClick={resetForm} className="px-3 py-2 bg-white border border-slate-300 text-slate-700 text-xs font-semibold rounded-xl hover:bg-slate-100 cursor-pointer">
+                                Cancel
+                            </button>
+                        )}
                     </div>
                 </form>
 
@@ -145,7 +173,10 @@ export const RateCardsSettingsTab: React.FC<RateCardsSettingsTabProps> = ({ orga
                                             {c.isActive ? 'Active' : 'Inactive'}
                                         </button>
                                     </td>
-                                    <td className="px-4 py-3 text-right">
+                                    <td className="px-4 py-3 text-right whitespace-nowrap">
+                                        <button type="button" onClick={() => handleStartEdit(c)} className="p-1.5 rounded-lg text-cyan-700 hover:bg-cyan-50 cursor-pointer mr-1" title="Edit">
+                                            <Edit2 className="w-3.5 h-3.5" />
+                                        </button>
                                         <button type="button" onClick={() => handleDelete(c.id)} className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 cursor-pointer" title="Delete">
                                             <Trash2 className="w-3.5 h-3.5" />
                                         </button>

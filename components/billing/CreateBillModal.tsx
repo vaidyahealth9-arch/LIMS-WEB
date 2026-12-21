@@ -55,6 +55,7 @@ export const CreateBillModal: React.FC<CreateBillModalProps> = ({
     const [isDuePayment, setIsDuePayment] = useState(true);
     const [alreadyPaid, setAlreadyPaid] = useState(0);
     const [discount, setDiscount] = useState(0);
+    const [discountMode, setDiscountMode] = useState<'PERCENT' | 'AMOUNT'>('PERCENT');
     const [paymentMethod, setPaymentMethod] = useState<'CASH' | 'UPI' | 'CARD'>('CASH');
     const [paidAmount, setPaidAmount] = useState<number | string>(0);
     const [notes, setNotes] = useState('');
@@ -100,6 +101,7 @@ export const CreateBillModal: React.FC<CreateBillModalProps> = ({
         fetchExistingBills();
 
         setDiscount(0);
+        setDiscountMode('PERCENT');
         setPaymentMethod('CASH');
         setPaidAmount(0);
         setNotes('');
@@ -112,8 +114,23 @@ export const CreateBillModal: React.FC<CreateBillModalProps> = ({
     if (!isOpen || !encounter) return null;
 
     const totalAmount = billedTests.reduce((sum, test) => sum + test.price, 0);
-    const clampedDiscount = Math.min(100, Math.max(0, discount));
-    const netPayable = Math.max(0, totalAmount * (1 - clampedDiscount / 100) - alreadyPaid);
+    const safeDiscount = Number.isFinite(discount) ? Math.max(0, discount) : 0;
+    const discountAmountValue =
+        discountMode === 'PERCENT'
+            ? Math.min(totalAmount, totalAmount * (Math.min(100, safeDiscount) / 100))
+            : Math.min(totalAmount, safeDiscount);
+    const discountPercentageValue =
+        totalAmount > 0 ? Math.min(100, (discountAmountValue / totalAmount) * 100) : 0;
+    const netPayable = Math.max(0, totalAmount - discountAmountValue - alreadyPaid);
+    const handleDiscountModeChange = (nextMode: 'PERCENT' | 'AMOUNT') => {
+        if (nextMode === discountMode) return;
+        if (nextMode === 'AMOUNT') {
+            setDiscount(Number(discountAmountValue.toFixed(2)));
+        } else {
+            setDiscount(Number(discountPercentageValue.toFixed(2)));
+        }
+        setDiscountMode(nextMode);
+    };
     const currentPaidNum = isDuePayment ? Number(paidAmount || 0) : netPayable;
     const remainingBalance = Math.max(0, netPayable - currentPaidNum);
 
@@ -151,7 +168,9 @@ export const CreateBillModal: React.FC<CreateBillModalProps> = ({
         const billData = {
             encounterId: encounter.id,
             serviceRequestIds,
-            discountPercentage: clampedDiscount,
+            discountType: discountMode,
+            discountPercentage: Number(discountPercentageValue.toFixed(2)),
+            discountAmount: Number(discountAmountValue.toFixed(2)),
             initialPaymentMethod: paymentMethod,
             initialPaidAmount: currentPaidNum,
             notes,
@@ -418,7 +437,11 @@ export const CreateBillModal: React.FC<CreateBillModalProps> = ({
                                     totalAmount={totalAmount}
                                     alreadyPaid={alreadyPaid}
                                     discount={discount}
+                                    discountMode={discountMode}
                                     onDiscountChange={setDiscount}
+                                    onDiscountModeChange={handleDiscountModeChange}
+                                    discountAmountValue={discountAmountValue}
+                                    discountPercentageValue={discountPercentageValue}
                                     netPayable={netPayable}
                                     isDuePayment={isDuePayment}
                                     remainingBalance={remainingBalance}

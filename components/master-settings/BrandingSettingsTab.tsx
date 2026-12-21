@@ -59,9 +59,11 @@ export const BrandingSettingsTab: React.FC<BrandingSettingsTabProps> = ({
     const [invoiceTerms, setInvoiceTerms] = useState<string>('Healthcare diagnostic services are exempt from GST under Notification No. 12/2017-CT(R).');
     const [isSaving, setIsSaving] = useState<boolean>(false);
 
-    // Selected doctor for signature
+    // Selected doctor for signature & report credentials
     const [selectedDoctorId, setSelectedDoctorId] = useState<number | ''>('');
     const [signaturePreview, setSignaturePreview] = useState<string>('');
+    const [doctorDesignation, setDoctorDesignation] = useState<string>('');
+    const [doctorDegrees, setDoctorDegrees] = useState<string>('');
     const [isSavingSignature, setIsSavingSignature] = useState<boolean>(false);
 
     useEffect(() => {
@@ -86,6 +88,8 @@ export const BrandingSettingsTab: React.FC<BrandingSettingsTabProps> = ({
         if (doctors.length === 0) {
             setSelectedDoctorId('');
             setSignaturePreview('');
+            setDoctorDesignation('');
+            setDoctorDegrees('');
             return;
         }
         const currentDoc = doctors.find((d) => d.id === selectedDoctorId) || doctors[0];
@@ -93,12 +97,16 @@ export const BrandingSettingsTab: React.FC<BrandingSettingsTabProps> = ({
             setSelectedDoctorId(currentDoc.id);
         }
         setSignaturePreview(currentDoc.practitionerSignatureImage || '');
+        setDoctorDesignation(currentDoc.practitionerDesignation || '');
+        setDoctorDegrees(currentDoc.practitionerDegrees || '');
     }, [doctors, selectedDoctorId]);
 
     const handleDoctorChange = (id: number) => {
         setSelectedDoctorId(id);
         const doc = doctors.find((d) => d.id === id);
         setSignaturePreview(doc?.practitionerSignatureImage || '');
+        setDoctorDesignation(doc?.practitionerDesignation || '');
+        setDoctorDegrees(doc?.practitionerDegrees || '');
     };
 
     useEffect(() => {
@@ -238,7 +246,12 @@ export const BrandingSettingsTab: React.FC<BrandingSettingsTabProps> = ({
 
     const selectedDoctor = doctors.find((d) => d.id === selectedDoctorId) || null;
     const savedSignature = selectedDoctor?.practitionerSignatureImage || '';
-    const hasSignatureChanges = signaturePreview !== savedSignature;
+    const savedDesignation = selectedDoctor?.practitionerDesignation || '';
+    const savedDegrees = selectedDoctor?.practitionerDegrees || '';
+    const hasSignatureChanges =
+        signaturePreview !== savedSignature ||
+        doctorDesignation.trim() !== savedDesignation.trim() ||
+        doctorDegrees.trim() !== savedDegrees.trim();
 
     const handleCommitSignature = async () => {
         if (!selectedDoctor) return;
@@ -249,20 +262,20 @@ export const BrandingSettingsTab: React.FC<BrandingSettingsTabProps> = ({
                 practitionerFirstName: selectedDoctor.practitionerFirstName || selectedDoctor.username,
                 practitionerLastName: selectedDoctor.practitionerLastName || undefined,
                 practitionerSignatureImage: signaturePreview,
+                practitionerDesignation: doctorDesignation.trim(),
+                practitionerDegrees: doctorDegrees.trim(),
             });
             addNotification({
                 type: 'success',
-                title: signaturePreview ? 'Signature Saved' : 'Signature Removed',
-                message: signaturePreview
-                    ? `Digital signature assigned to ${selectedDoctor.practitionerFirstName || selectedDoctor.username}.`
-                    : `Digital signature removed from ${selectedDoctor.practitionerFirstName || selectedDoctor.username}.`,
+                title: 'Doctor Profile Saved',
+                message: `Signature & report credentials updated for ${selectedDoctor.practitionerFirstName || selectedDoctor.username}.`,
             });
             onRefresh();
         } catch (err: any) {
             addNotification({
                 type: 'error',
-                title: 'Failed to Save Signature',
-                message: err.message || 'Could not update doctor signature.',
+                title: 'Failed to Save Doctor Details',
+                message: err.message || 'Could not update doctor signature or credentials.',
             });
         } finally {
             setIsSavingSignature(false);
@@ -537,33 +550,67 @@ export const BrandingSettingsTab: React.FC<BrandingSettingsTabProps> = ({
                         className="inline-flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-purple-600 to-indigo-600 text-white text-xs font-semibold rounded-xl hover:from-purple-700 hover:to-indigo-700 disabled:opacity-50 transition-all shadow-xs"
                     >
                         <CheckCircle2 className="w-4 h-4" />
-                        {isSavingSignature ? 'Saving...' : 'Commit Doctor Signature'}
+                        {isSavingSignature ? 'Saving...' : 'Save Doctor Details & Signature'}
                     </button>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
-                    <div>
-                        <label className="block text-xs font-semibold text-slate-700 mb-1">
-                            Select Pathologist / Doctor
-                        </label>
-                        <select
-                            value={selectedDoctorId}
-                            onChange={(e) => handleDoctorChange(Number(e.target.value))}
-                            className="w-full px-3 py-2.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-cyan-500 outline-none font-medium"
-                        >
-                            {doctors.length === 0 ? (
-                                <option value="">No Pathologist users found</option>
-                            ) : (
-                                doctors.map((d) => (
-                                    <option key={d.id} value={d.id}>
-                                        {[d.practitionerFirstName, d.practitionerLastName].filter(Boolean).join(' ') || d.username} ({d.username})
-                                    </option>
-                                ))
-                            )}
-                        </select>
-                        <span className="text-[11px] text-slate-400 mt-1 block">
-                            Only users with PATHOLOGIST or DOCTOR roles can have signatures attached.
-                        </span>
+                    <div className="space-y-4">
+                        <div>
+                            <label className="block text-xs font-semibold text-slate-700 mb-1">
+                                Select Pathologist / Doctor
+                            </label>
+                            <select
+                                value={selectedDoctorId}
+                                onChange={(e) => handleDoctorChange(Number(e.target.value))}
+                                className="w-full px-3 py-2.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-cyan-500 outline-none font-medium"
+                            >
+                                {doctors.length === 0 ? (
+                                    <option value="">No Pathologist users found</option>
+                                ) : (
+                                    doctors.map((d) => (
+                                        <option key={d.id} value={d.id}>
+                                            {[d.practitionerFirstName, d.practitionerLastName].filter(Boolean).join(' ') || d.username} ({d.username})
+                                        </option>
+                                    ))
+                                )}
+                            </select>
+                            <span className="text-[11px] text-slate-400 mt-1 block">
+                                Only users with PATHOLOGIST, DOCTOR, or ADMIN roles can be configured here.
+                            </span>
+                        </div>
+
+                        {selectedDoctor && (
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                                <div>
+                                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                                        Dr. Designation
+                                    </label>
+                                    <input
+                                        type="text"
+                                        placeholder="e.g., Consultant Pathologist"
+                                        value={doctorDesignation}
+                                        onChange={(e) => setDoctorDesignation(e.target.value)}
+                                        className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-purple-500 outline-none"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                                        Degrees / Qualifications
+                                    </label>
+                                    <input
+                                        type="text"
+                                        placeholder="e.g., MBBS, MD (Pathology)"
+                                        value={doctorDegrees}
+                                        onChange={(e) => setDoctorDegrees(e.target.value)}
+                                        className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-purple-500 outline-none"
+                                    />
+                                </div>
+                                <span className="sm:col-span-2 text-[10px] text-slate-400">
+                                    Displayed beneath the doctor&apos;s name and signature on generated diagnostic reports.
+                                </span>
+                            </div>
+                        )}
                     </div>
 
                     <div>

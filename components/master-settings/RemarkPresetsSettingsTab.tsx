@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Plus, Trash2, MessageSquareText, Loader2 } from 'lucide-react';
+import { Plus, Trash2, MessageSquareText, Loader2, Edit2 } from 'lucide-react';
 import {
     getRemarkPresets,
     createRemarkPreset,
@@ -19,6 +19,7 @@ const RemarkPresetsSettingsTab: React.FC = () => {
     const [category, setCategory] = useState('CLINICAL');
     const [label, setLabel] = useState('');
     const [remarkText, setRemarkText] = useState('');
+    const [editingId, setEditingId] = useState<number | null>(null);
 
     const loadPresets = async () => {
         setLoading(true);
@@ -36,6 +37,20 @@ const RemarkPresetsSettingsTab: React.FC = () => {
         loadPresets();
     }, []);
 
+    const resetForm = () => {
+        setEditingId(null);
+        setCategory('CLINICAL');
+        setLabel('');
+        setRemarkText('');
+    };
+
+    const handleStartEdit = (preset: OrganizationRemarkPreset) => {
+        setEditingId(preset.id);
+        setCategory(preset.category || 'CLINICAL');
+        setLabel(preset.label || '');
+        setRemarkText(preset.remarkText || '');
+    };
+
     const handleCreate = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!label.trim() || !remarkText.trim()) {
@@ -44,13 +59,17 @@ const RemarkPresetsSettingsTab: React.FC = () => {
         }
         setSaving(true);
         try {
-            await createRemarkPreset({ category, label: label.trim(), remarkText: remarkText.trim() });
-            setLabel('');
-            setRemarkText('');
-            addNotification({ type: 'success', title: 'Saved', message: 'Quick preset remark added.' });
+            if (editingId != null) {
+                await updateRemarkPreset(editingId, { category, label: label.trim(), remarkText: remarkText.trim() });
+                addNotification({ type: 'success', title: 'Updated', message: 'Quick preset remark updated.' });
+            } else {
+                await createRemarkPreset({ category, label: label.trim(), remarkText: remarkText.trim() });
+                addNotification({ type: 'success', title: 'Saved', message: 'Quick preset remark added.' });
+            }
+            resetForm();
             await loadPresets();
         } catch (err: any) {
-            addNotification({ type: 'error', title: 'Failed', message: err?.message || 'Could not create preset.' });
+            addNotification({ type: 'error', title: 'Failed', message: err?.message || 'Could not save preset.' });
         } finally {
             setSaving(false);
         }
@@ -122,14 +141,23 @@ const RemarkPresetsSettingsTab: React.FC = () => {
                         className="w-full px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg"
                     />
                 </div>
-                <div className="flex justify-end">
+                <div className="flex justify-end gap-2">
+                    {editingId != null && (
+                        <button
+                            type="button"
+                            onClick={resetForm}
+                            className="px-4 py-2 bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-semibold rounded-lg cursor-pointer"
+                        >
+                            Cancel
+                        </button>
+                    )}
                     <button
                         type="submit"
                         disabled={saving}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-semibold rounded-lg disabled:opacity-50"
+                        className="inline-flex items-center gap-1.5 px-4 py-2 bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-semibold rounded-lg disabled:opacity-50 cursor-pointer"
                     >
-                        {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}
-                        Add Preset Remark
+                        {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : editingId != null ? <Edit2 className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
+                        {editingId != null ? 'Update Preset Remark' : 'Add Preset Remark'}
                     </button>
                 </div>
             </form>
@@ -160,6 +188,14 @@ const RemarkPresetsSettingsTab: React.FC = () => {
                                     className={`px-2 py-0.5 text-[11px] font-semibold rounded ${p.isActive ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}
                                 >
                                     {p.isActive ? 'Active' : 'Disabled'}
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => handleStartEdit(p)}
+                                    className="p-1.5 text-cyan-700 hover:bg-cyan-50 rounded-lg cursor-pointer"
+                                    title="Edit"
+                                >
+                                    <Edit2 className="w-3.5 h-3.5" />
                                 </button>
                                 <button
                                     type="button"

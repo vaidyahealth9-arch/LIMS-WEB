@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
-import type { Analyte } from '../../types';
-import { addOrUpdateAnalyteForOrganization } from '../../services/api';
+import React, { useState, useEffect } from 'react';
+import type { Analyte, Unit } from '../../types';
+import { addOrUpdateAnalyteForOrganization, getAllUnits } from '../../services/api';
 import { useNotifications } from '../../services/NotificationContext';
 import AnalyteFormModal from '../AnalyteFormModal';
 import ReferenceRangesModal from './ReferenceRangesModal';
@@ -25,6 +25,13 @@ export const AnalytesSettingsTab: React.FC<AnalytesSettingsTabProps> = ({
     const [editingAnalyte, setEditingAnalyte] = useState<Analyte | null>(null);
     const [rangesAnalyte, setRangesAnalyte] = useState<Analyte | null>(null);
     const [rulesAnalyte, setRulesAnalyte] = useState<Analyte | null>(null);
+    const [units, setUnits] = useState<Unit[]>([]);
+
+    useEffect(() => {
+        getAllUnits()
+            .then((data) => setUnits(Array.isArray(data) ? data : []))
+            .catch(() => setUnits([]));
+    }, []);
 
     const filteredAnalytes = analytes.filter((analyte) => {
         const query = searchQuery.toLowerCase();
@@ -127,6 +134,22 @@ export const AnalytesSettingsTab: React.FC<AnalytesSettingsTabProps> = ({
                         render: (analyte) => analyte.code || 'N/A',
                     },
                     {
+                        key: 'unitName',
+                        header: 'Unit',
+                        headerClassName: 'px-4 py-3.5',
+                        cellClassName: 'px-4 py-4 font-mono text-slate-700 text-xs',
+                        filterValue: (analyte) => analyte.unitName || '—',
+                        render: (analyte) => analyte.unitName || '—',
+                    },
+                    {
+                        key: 'method',
+                        header: 'Method',
+                        headerClassName: 'px-4 py-3.5',
+                        cellClassName: 'px-4 py-4 text-slate-600 text-xs',
+                        filterValue: (analyte) => analyte.method || '—',
+                        render: (analyte) => analyte.method || '—',
+                    },
+                    {
                         key: 'bioReference',
                         header: 'Bio Reference',
                         headerClassName: 'px-6 py-3.5',
@@ -193,6 +216,9 @@ export const AnalytesSettingsTab: React.FC<AnalytesSettingsTabProps> = ({
                 onSave={handleSaveAnalyte}
                 analyte={editingAnalyte}
                 analyteOptions={[...analytes].sort((a, b) => a.name.localeCompare(b.name))}
+                units={units}
+                organizationId={organizationId}
+                onUnitCreated={(created) => setUnits((prev) => [...prev, created].sort((a, b) => a.name.localeCompare(b.name)))}
             />
 
             <ReferenceRangesModal
